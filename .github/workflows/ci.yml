@@ -20,4 +20,4 @@ jobs:
         with:
           cache-provider: basic
 
-      - run: ./gradlew test
+      - run: ./gradlew build

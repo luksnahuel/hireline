@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.ktfmt)
     application
 }
 
@@ -13,6 +14,10 @@ kotlin {
 
 application {
     mainClass = "hireline.MainKt"
+}
+
+ktfmt {
+    kotlinLangStyle()
 }
 
 dependencies {
@@ -34,4 +39,8 @@ tasks.test {
     useJUnitPlatform()
     systemProperty("pgvectorImage", libs.versions.pgvector.image.get())
     testLogging { events("passed", "skipped", "failed") }
+}
+
+tasks.check {
+    dependsOn(tasks.ktfmtCheck)
 }

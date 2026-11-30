@@ -24,6 +24,7 @@ Before writing or changing tests, read docs/testing.md
 
 ## Commands
 - Build: `./gradlew build`
+- Format: `./gradlew ktfmtFormat` (the build fails on unformatted Kotlin)
 - Test: `./gradlew test` (needs Docker; on Colima, export `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock` and `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`)
 - Local Postgres: `docker compose up -d --wait`
 - Local env: `cp .env.example .env` (`.env` is gitignored; only `.env.example` is committed)
