@@ -6,8 +6,8 @@ import hireline.platform.runMigrations
 import hireline.platform.waitForDatabase
 import hireline.webapi.createWebApp
 import io.javalin.Javalin
-import org.slf4j.LoggerFactory
 import kotlin.system.exitProcess
+import org.slf4j.LoggerFactory
 
 private val log = LoggerFactory.getLogger("hireline.Main")
 

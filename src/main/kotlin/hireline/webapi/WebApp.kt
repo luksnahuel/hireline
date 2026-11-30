@@ -3,16 +3,15 @@ package hireline.webapi
 import io.javalin.Javalin
 import io.javalin.http.Context
 import io.javalin.http.HttpStatus
-import org.slf4j.LoggerFactory
 import java.sql.SQLException
 import javax.sql.DataSource
+import org.slf4j.LoggerFactory
 
 private val log = LoggerFactory.getLogger("hireline.webapi.Health")
 
-fun createWebApp(dataSource: DataSource): Javalin =
-    Javalin.create { config ->
-        config.routes.get("/health") { ctx -> health(ctx, dataSource) }
-    }
+fun createWebApp(dataSource: DataSource): Javalin = Javalin.create { config ->
+    config.routes.get("/health") { ctx -> health(ctx, dataSource) }
+}
 
 private fun health(ctx: Context, dataSource: DataSource) {
     try {

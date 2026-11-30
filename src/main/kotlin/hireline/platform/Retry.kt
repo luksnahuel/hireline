@@ -1,12 +1,12 @@
 package hireline.platform
 
-import org.slf4j.LoggerFactory
 import java.sql.SQLException
 import java.util.Locale
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
 import kotlin.time.TimeSource
+import org.slf4j.LoggerFactory
 
 private val log = LoggerFactory.getLogger("hireline.platform.Retry")
 
@@ -32,7 +32,12 @@ fun retryDatabaseConnection(
             val elapsed = start.elapsedNow()
             if (elapsed >= timeout) {
                 val seconds = "%.1f".format(Locale.ROOT, elapsed.toDouble(DurationUnit.SECONDS))
-                log.error("gave up after {} attempts in {} s, last SQLState {}", attempts, seconds, e.sqlState)
+                log.error(
+                    "gave up after {} attempts in {} s, last SQLState {}",
+                    attempts,
+                    seconds,
+                    e.sqlState,
+                )
                 throw e
             }
             log.warn("attempt {} failed (SQLState {}), retrying in {}", attempts, e.sqlState, delay)

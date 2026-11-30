@@ -1,7 +1,7 @@
 package hireline.platform
 
-import org.postgresql.ds.PGSimpleDataSource
 import javax.sql.DataSource
+import org.postgresql.ds.PGSimpleDataSource
 
 fun createDataSource(config: Config): DataSource =
     PGSimpleDataSource().apply {
@@ -12,5 +12,5 @@ fun createDataSource(config: Config): DataSource =
     }
 
 fun waitForDatabase(dataSource: DataSource) {
-    retryDatabaseConnection { dataSource.connection.use { } }
+    retryDatabaseConnection { dataSource.connection.use {} }
 }
