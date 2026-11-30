@@ -2,6 +2,7 @@
 
 @docs/workflow.md
 @docs/conventions.md
+@docs/architecture.md
 
 Before writing or changing tests, read docs/testing.md
 
@@ -15,9 +16,9 @@ Before writing or changing tests, read docs/testing.md
 - pgvector image tag: change `gradle/libs.versions.toml` and `compose.yaml` together
 
 ## Package layout (`src/main/kotlin/hireline`)
-- `Main.kt`: `main()` and `start()`, wires everything together
-- `core/domain`, `core/app`, `core/infrastructure`: domain, use cases, adapters
-- `platform`: config, database, migrations. Never imports `core` or `webapi`
+- `Main.kt`: `main()` and `start()`, the composition root
+- `core/<component>/{domain,app,infrastructure}`: one package per component, created when its first code lands. None has code yet
+- `platform`: config, database, migrations
 - `webapi`: Javalin app and routes
 - Migrations: `src/main/resources/db/migration`
 

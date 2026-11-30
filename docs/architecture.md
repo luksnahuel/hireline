@@ -1,0 +1,47 @@
+# Architecture
+
+hireline is a modular monolith of hexagonal components. It is deployed as one unit. Each business component has its own domain, app and infrastructure layers, and dependencies point toward the centre.
+
+## Principles
+From Kamil Grzybek, "Modular Monolith: A Primer" (2019), and Herberto Graça, "Explicit Architecture" (2017). The rules below cover today's cases. When no rule covers a case, decide by these principles.
+
+- **One deployment unit.** A single process.
+- **A module is a business capability, not a technical layer.** It has everything it needs to provide its features.
+- **Independence.** A module has few and weak dependencies, and depends only on stable modules.
+- **A contract, everything else hidden.** A module is reached only through its entry point; "encapsulation is an inseparable element of modularity".
+- **Dependencies point toward the centre.** The domain depends on nothing outside it. Ports belong to the core; adapters belong outside.
+- **A component never changes data it doesn't own.**
+
+## Components
+- Only `chat` exists now. A component is created when its first code lands.
+- Packages by component: `core/<component>/{domain,app,infrastructure}`.
+- A component reaches another only through that component's contract: its app-layer commands, queries and DTOs. Only the component's `infrastructure` imports them, in an adapter that implements a port the component owns. A component never imports another's `domain` or `infrastructure`.
+- A component writes only its own tables.
+
+## Layers inside a component
+- `domain`: model, value objects, and repository interfaces. A repository is a domain concept, not only a port. It imports nothing outside its own component's domain.
+- `app`: the contract (commands, queries and their DTOs), command handlers, and the driven ports that aren't repositories (LLM, embeddings). It imports only its own component's domain.
+- `infrastructure`: driven adapters, which implement the component's ports, and pure-read query handlers. Both use `platform`.
+
+## Commands and queries
+- A command changes state. A query only reads, and changes nothing.
+- Asking the chat is a command: it stores messages and spends tokens. The retrieval inside it is a query.
+- Commands go through the domain.
+- A query that is only a read goes straight from the database to its DTO: no use-case logic, no domain, no repository.
+- A pure-read query handler lives in `infrastructure` and queries the database directly. Its query class and DTO stay in `app`, as part of the contract, so `app` never imports the database.
+
+## Outside the core
+- Driving adapters live outside `core`, one top-level package each (`webapi`).
+- Driving adapters (`webapi` now; MCP and the scheduler later) send commands and queries through the bus. They import only the bus and the app layer's commands, queries and DTOs. They never import `domain` or `infrastructure`.
+- Commands, queries and their results carry only primitives and DTOs made of primitives. No domain type crosses the entry point. Handlers turn primitives into value objects, so validation runs in the core the same way for every caller.
+- `platform`: tools with no business logic (config, database, migrations, the bus, the LLM HTTP client). It imports no component and no driving adapter.
+- `Main.kt`: the composition root, the only place that imports everything. It registers every handler explicitly, one line per handler: no annotations, no classpath scanning.
+
+## Command/query bus
+- Added with the first use case.
+- Why: one pipeline for cross-cutting concerns and one entry point for every delivery mechanism. The indirection is worth it.
+
+## How each rule is enforced
+- Architecture test: every rule above that the import graph shows.
+- Review: writes to another component's tables, and no business logic in driving adapters.
+- Parked until a second component has tables: splitting the generated table classes by component (a schema per component, or a codegen rule), so that table access shows up as imports.
