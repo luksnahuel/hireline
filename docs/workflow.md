@@ -31,8 +31,6 @@ Then it stops at ready to commit:
 - It doesn't start the next behavior.
 - Committing and pushing are the developer's call. The behavior is closed when CI is green on the pushed commit.
 
-Open: production and impact checks, once there is a deploy.
-
 ## How this harness grows
 - A rule is added when a session gets something wrong: the mistake is the evidence. Write the rule as it stands, plus only the why needed to apply it; the story of how it came about goes in the commit message.
 - A rule a tool can check goes into the build (formatter, linter, architecture test), not into these docs.

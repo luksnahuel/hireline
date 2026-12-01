@@ -8,4 +8,8 @@ A test targets a unit of behavior, not a unit of code such as a class or a funct
 - **Sociable domain tests.** A domain class with rules of its own gets tests that run it with its real collaborators, faking only the edges.
 - **Repositories.** No separate tests for now: the end-to-end tests cover them through a real Postgres. A query with logic the end-to-end tests don't reach gets its own test.
 
-Open: other levels and the conventions for naming and structuring tests, added as they are decided.
+## Shape of a test
+- Each test checks one behavior. Its name states that behavior in business terms, not the name of the method under test.
+- The body has three blocks, given, when and then, split by blank lines and with no comments.
+- Tests that differ only in their input and expected result are written once, as a parameterized test; each case is named after the example it shows.
+- A new test goes into an existing test file when one fits; a new file comes only when none does.
