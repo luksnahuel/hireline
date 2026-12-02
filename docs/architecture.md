@@ -9,7 +9,7 @@ From Kamil Grzybek, "Modular Monolith: A Primer" (2019), and Herberto Graça, "E
 - **A module is a business capability, not a technical layer.** It has everything it needs to provide its features.
 - **Independence.** A module has few and weak dependencies, and depends only on stable modules.
 - **A contract, everything else hidden.** A module is reached only through its entry point; "encapsulation is an inseparable element of modularity".
-- **Dependencies point toward the centre.** The domain depends on nothing outside it. Ports belong to the core; adapters belong outside.
+- **Dependencies point toward the centre.** The domain depends on nothing outside it except the shared kernel. Ports belong to the core; adapters belong outside.
 - **A component never changes data it doesn't own.**
 
 ## Components
@@ -19,9 +19,14 @@ From Kamil Grzybek, "Modular Monolith: A Primer" (2019), and Herberto Graça, "E
 - A component writes only its own tables.
 
 ## Layers inside a component
-- `domain`: model, value objects, and repository interfaces. A repository is a domain concept, not only a port. It imports nothing outside its own component's domain.
+- `domain`: model, value objects, and repository interfaces. A repository is a domain concept, not only a port. It imports nothing outside its own component's domain and the shared kernel.
 - `app`: the contract (commands, queries and their DTOs), command handlers, and the driven ports that aren't repositories (LLM, embeddings). It imports only its own component's domain.
 - `infrastructure`: driven adapters, which implement the component's ports, and pure-read query handlers. Both use `platform`.
+
+## Shared kernel
+- `core/sharedkernel` holds the base error types every component's domain extends: `DomainError` (400) and `NotFoundError` (404). `NotFoundError` extends `DomainError`, and so does every later base type. A new base type comes only when a rule needs a status the existing ones don't give.
+- Driving adapters map an error by its base type, never by a component's error class. Anything that isn't a `DomainError` is a 500.
+- The response body carries the error's class name and its message. The class name is part of the API: renaming an error class is renaming a public name.
 
 ## Commands and queries
 - A command changes state. A query only reads, and changes nothing.
@@ -32,8 +37,8 @@ From Kamil Grzybek, "Modular Monolith: A Primer" (2019), and Herberto Graça, "E
 
 ## Outside the core
 - Driving adapters live outside `core`, one top-level package each (`webapi`).
-- Driving adapters (`webapi` now; MCP and the scheduler later) send commands and queries through the bus. They import only the bus and the app layer's commands, queries and DTOs. They never import `domain` or `infrastructure`.
-- Commands, queries and their results carry only primitives and DTOs made of primitives. No domain type crosses the entry point. Handlers turn primitives into value objects, so validation runs in the core the same way for every caller.
+- Driving adapters (`webapi` now; MCP and the scheduler later) send commands and queries through the bus. They import only the bus, the app layer's commands, queries and DTOs, and the shared kernel's error types. They never import `domain` or `infrastructure`.
+- Commands, queries and their results carry only primitives and DTOs made of primitives. No domain type crosses the entry point except an error that extends `DomainError`, thrown through it. Handlers turn primitives into value objects, so validation runs in the core the same way for every caller.
 - `platform`: tools with no business logic (config, database, migrations, the bus, the LLM HTTP client). It imports no component and no driving adapter.
 - `Main.kt`: the composition root, the only place that imports everything. It registers every handler explicitly, one line per handler: no annotations, no classpath scanning.
 

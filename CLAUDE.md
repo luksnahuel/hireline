@@ -18,6 +18,7 @@ Before writing or changing tests, read docs/testing.md
 ## Package layout (`src/main/kotlin/hireline`)
 - `Main.kt`: `main()` and `start()`, the composition root
 - `core/<component>/{domain,app,infrastructure}`: one package per component, created when its first code lands. None has code yet
+- `core/sharedkernel`: the base error types every component's domain extends
 - `platform`: config, database, migrations
 - `webapi`: Javalin app and routes
 - Migrations: `src/main/resources/db/migration`
