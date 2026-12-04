@@ -152,14 +152,14 @@ private class HirelineApi(private val baseUrl: String) {
                 BodyHandlers.ofString(),
             )
         assertEquals(201, response.statusCode())
-        return Json.decodeFromString<StartedConversationJson>(response.body()).id
+        return responseJson.decodeFromString<StartedConversationJson>(response.body()).id
     }
 
     fun readConversation(id: String): ConversationJson {
         val response =
             http.send(request("/conversations/$id").GET().build(), BodyHandlers.ofString())
         assertEquals(200, response.statusCode())
-        return Json.decodeFromString(response.body())
+        return responseJson.decodeFromString(response.body())
     }
 
     fun sendMessage(conversationId: String, text: String): List<String> {
@@ -193,7 +193,8 @@ private class HirelineApi(private val baseUrl: String) {
             when {
                 line.startsWith("event: ") -> event = line.removePrefix("event: ")
                 line.startsWith("data: ") && event == "token" ->
-                    tokens += Json.decodeFromString<TokenJson>(line.removePrefix("data: ")).text
+                    tokens +=
+                        responseJson.decodeFromString<TokenJson>(line.removePrefix("data: ")).text
                 line.isEmpty() -> event = ""
             }
         }
@@ -210,3 +211,5 @@ private class HirelineApi(private val baseUrl: String) {
 @Serializable private class SendMessageJson(val text: String)
 
 @Serializable private class TokenJson(val text: String)
+
+private val responseJson = Json { ignoreUnknownKeys = true }

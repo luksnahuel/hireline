@@ -8,9 +8,14 @@ import kotlinx.serialization.Serializable
 
 @Serializable class ErrorResponse(val error: String, val message: String)
 
-fun respondWithError(error: DomainError, ctx: Context) {
-    ctx.status(statusOf(error))
-        .json(ErrorResponse(error = error.javaClass.simpleName, message = error.message))
+fun respondWithError(error: DomainError, ctx: Context) = respond(ctx, statusOf(error), error)
+
+fun respondWithError(error: NotAcceptableError, ctx: Context) =
+    respond(ctx, HttpStatus.NOT_ACCEPTABLE, error)
+
+private fun respond(ctx: Context, status: HttpStatus, error: Exception) {
+    ctx.status(status)
+        .json(ErrorResponse(error = error.javaClass.simpleName, message = error.message.orEmpty()))
 }
 
 private fun statusOf(error: DomainError) =

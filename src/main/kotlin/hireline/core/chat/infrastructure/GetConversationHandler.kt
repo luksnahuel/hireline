@@ -1,31 +1,42 @@
 package hireline.core.chat.infrastructure
 
-import hireline.core.chat.app.ConversationDto
-import hireline.core.chat.app.GetConversation
-import hireline.core.chat.app.MessageDto
+import hireline.core.chat.app.conversations.GetConversation
+import hireline.core.chat.app.conversations.models.ConversationDto
+import hireline.core.chat.app.conversations.models.MessageDto
 import hireline.core.chat.domain.conversations.ConversationId
 import hireline.core.chat.domain.conversations.ConversationNotFoundError
 import hireline.platform.bus.QueryHandler
 import hireline.platform.jooq.Tables.CONVERSATIONS
 import hireline.platform.jooq.Tables.MESSAGES
+import java.util.UUID
 import org.jooq.DSLContext
+import org.jooq.Field
+import org.jooq.impl.DSL.multiset
+import org.jooq.impl.DSL.select
 
 class GetConversationHandler(private val database: DSLContext) :
     QueryHandler<GetConversation, ConversationDto> {
     override fun handle(query: GetConversation): ConversationDto {
         val id = ConversationId.from(query.conversationId)
-        if (!database.fetchExists(CONVERSATIONS, CONVERSATIONS.ID.eq(id.value))) {
-            throw ConversationNotFoundError(id)
-        }
-        val messages =
-            database
-                .select(MESSAGES.ROLE, MESSAGES.TEXT)
-                .from(MESSAGES)
-                .where(MESSAGES.CONVERSATION_ID.eq(id.value))
-                .orderBy(MESSAGES.POSITION)
-                .fetch { record ->
-                    MessageDto(role = record[MESSAGES.ROLE], text = record[MESSAGES.TEXT])
-                }
-        return ConversationDto(id.toString(), messages)
+        return database
+            .select(CONVERSATIONS.ID, messagesOf(CONVERSATIONS.ID))
+            .from(CONVERSATIONS)
+            .where(CONVERSATIONS.ID.eq(id.value))
+            .fetchOne { (conversationId, messages) ->
+                ConversationDto(conversationId.toString(), messages)
+            } ?: throw ConversationNotFoundError(id)
     }
 }
+
+private fun messagesOf(conversationId: Field<UUID>): Field<List<MessageDto>> =
+    multiset(
+            select(MESSAGES.ID, MESSAGES.ROLE, MESSAGES.TEXT, MESSAGES.CREATED_AT)
+                .from(MESSAGES)
+                .where(MESSAGES.CONVERSATION_ID.eq(conversationId))
+                .orderBy(MESSAGES.POSITION),
+        )
+        .convertFrom { records ->
+            records.map { (id, role, text, createdAt) ->
+                MessageDto(id.toString(), role, text, createdAt.toInstant().toString())
+            }
+        }

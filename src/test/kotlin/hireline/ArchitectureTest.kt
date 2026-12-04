@@ -11,6 +11,7 @@ import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
 import hireline.core.sharedkernel.DomainError
 import hireline.platform.bus.Command
 import hireline.platform.bus.CommandHandler
+import hireline.platform.bus.CreatedDto
 import hireline.platform.bus.Query
 import hireline.platform.bus.QueryHandler
 import org.junit.jupiter.api.Test
@@ -120,9 +121,16 @@ class ArchitectureTest {
     companion object {
         private const val SHARED_KERNEL = "hireline.core.sharedkernel.."
         private val BUS_CONTRACTS =
-            listOf(Command::class, Query::class, CommandHandler::class, QueryHandler::class).map {
-                it.java
-            }
+            listOf(
+                    Command::class,
+                    Query::class,
+                    CommandHandler::class,
+                    QueryHandler::class,
+                    CreatedDto::class,
+                )
+                .map {
+                    it.java
+                }
         private val LANGUAGE =
             listOf(
                 "java.lang..",

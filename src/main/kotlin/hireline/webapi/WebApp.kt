@@ -16,4 +16,7 @@ fun createWebApp(dataSource: DataSource, bus: Bus, onStopped: () -> Unit): Javal
         config.routes.exception(DomainError::class.java) { error, ctx ->
             respondWithError(error, ctx)
         }
+        config.routes.exception(NotAcceptableError::class.java) { error, ctx ->
+            respondWithError(error, ctx)
+        }
     }

@@ -1,10 +1,8 @@
 package hireline
 
-import hireline.core.chat.app.GetConversation
-import hireline.core.chat.app.SendMessage
-import hireline.core.chat.app.SendMessageHandler
-import hireline.core.chat.app.StartConversation
-import hireline.core.chat.app.StartConversationHandler
+import hireline.core.chat.app.conversations.GetConversation
+import hireline.core.chat.app.conversations.StartConversation
+import hireline.core.chat.app.messages.SendMessage
 import hireline.core.chat.infrastructure.ChatClientLanguageModel
 import hireline.core.chat.infrastructure.GetConversationHandler
 import hireline.core.chat.infrastructure.JooqConversations
@@ -46,8 +44,8 @@ fun start(settings: Settings, clock: Clock): Javalin {
     val llm = ChatClientLanguageModel(chatClient)
 
     val bus = Bus()
-    bus.register(StartConversation::class, StartConversationHandler(conversations, clock))
-    bus.register(SendMessage::class, SendMessageHandler(conversations, messages, llm, clock))
+    bus.register(StartConversation::class, StartConversation.Handler(conversations, clock))
+    bus.register(SendMessage::class, SendMessage.Handler(conversations, messages, llm, clock))
     bus.register(GetConversation::class, GetConversationHandler(database))
 
     return createWebApp(
