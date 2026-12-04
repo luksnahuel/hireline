@@ -8,11 +8,13 @@ import org.slf4j.LoggerFactory
 
 private val log = LoggerFactory.getLogger("hireline.webapi.Health")
 
+private const val QUERY_TIMEOUT_SECONDS = 3
+
 fun health(ctx: Context, dataSource: DataSource) {
     try {
         dataSource.connection.use { connection ->
             connection.createStatement().use { statement ->
-                statement.queryTimeout = 3 // seconds
+                statement.queryTimeout = QUERY_TIMEOUT_SECONDS
                 statement.execute("SELECT 1")
             }
         }
