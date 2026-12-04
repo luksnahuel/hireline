@@ -1,6 +1,7 @@
 package hireline.platform
 
 import io.github.cdimascio.dotenv.Dotenv
+import java.time.Duration
 
 class Settings(val database: DatabaseSettings, val http: HttpSettings, val llm: LlmSettings) {
     override fun toString() = "Settings($database, $http, $llm)"
@@ -26,6 +27,16 @@ class Settings(val database: DatabaseSettings, val http: HttpSettings, val llm: 
                     baseUrl = env.getValue("LLM_BASE_URL"),
                     apiKey = env.getValue("LLM_API_KEY"),
                     model = env.getValue("LLM_MODEL"),
+                    connectTimeout =
+                        env.secondsOr(
+                            "LLM_CONNECT_TIMEOUT_SECONDS",
+                            LlmSettings.DEFAULT_CONNECT_TIMEOUT,
+                        ),
+                    firstByteTimeout =
+                        env.secondsOr(
+                            "LLM_FIRST_BYTE_TIMEOUT_SECONDS",
+                            LlmSettings.DEFAULT_FIRST_BYTE_TIMEOUT,
+                        ),
                 ),
             )
         }
@@ -36,6 +47,9 @@ private fun Map<String, String>.intOr(name: String, default: Int): Int {
     val raw = this[name]?.takeIf { it.isNotBlank() } ?: return default
     return requireNotNull(raw.toIntOrNull()) { "$name is not a number: $raw" }
 }
+
+private fun Map<String, String>.secondsOr(name: String, default: Duration): Duration =
+    Duration.ofSeconds(intOr(name, default.toSeconds().toInt()).toLong())
 
 private fun loadEnv(): Map<String, String> =
     Dotenv.configure().ignoreIfMissing().load().entries().associate { it.key to it.value }
