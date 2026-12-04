@@ -21,3 +21,9 @@ jobs:
           cache-provider: basic
 
       - run: ./gradlew build
+
+      - name: Generated jOOQ classes match the migrations
+        run: |
+          ./gradlew generateJooq
+          git add --intent-to-add src/generated
+          git diff --exit-code src/generated
