@@ -1,8 +1,8 @@
 package hireline.core.chat.infrastructure
 
 import hireline.core.chat.app.LanguageModel
-import hireline.core.chat.domain.Message
-import hireline.core.chat.domain.Role
+import hireline.core.chat.domain.messages.Message
+import hireline.core.chat.domain.messages.Roles
 import hireline.platform.llm.ChatClient
 import hireline.platform.llm.ChatMessage
 import hireline.platform.llm.ChatRoles
@@ -22,8 +22,8 @@ class ChatClientLanguageModel(private val chat: ChatClient) : LanguageModel {
 
 private fun chatMessageOf(message: Message) = ChatMessage(chatRoleOf(message.role), message.text)
 
-private fun chatRoleOf(role: Role) =
+private fun chatRoleOf(role: Roles) =
     when (role) {
-        Role.User -> ChatRoles.User
-        Role.Assistant -> ChatRoles.Assistant
+        Roles.User -> ChatRoles.User
+        Roles.Assistant -> ChatRoles.Assistant
     }

@@ -1,4 +1,4 @@
-package hireline.core.chat.domain
+package hireline.core.chat.domain.messages
 
 import hireline.core.sharedkernel.Id
 import java.util.UUID

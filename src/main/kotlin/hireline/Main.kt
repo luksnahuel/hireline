@@ -7,7 +7,8 @@ import hireline.core.chat.app.StartConversation
 import hireline.core.chat.app.StartConversationHandler
 import hireline.core.chat.infrastructure.ChatClientLanguageModel
 import hireline.core.chat.infrastructure.GetConversationHandler
-import hireline.core.chat.infrastructure.JooqConversationRepository
+import hireline.core.chat.infrastructure.JooqConversations
+import hireline.core.chat.infrastructure.JooqMessages
 import hireline.platform.Settings
 import hireline.platform.bus.Bus
 import hireline.platform.createDataSource
@@ -39,13 +40,14 @@ fun start(settings: Settings, clock: Clock): Javalin {
     runMigrations(dataSource)
     val database = createDslContext(dataSource)
 
-    val conversations = JooqConversationRepository(database)
+    val conversations = JooqConversations(database)
+    val messages = JooqMessages(database)
     val chatClient = ChatCompletionsClient(settings.llm)
     val llm = ChatClientLanguageModel(chatClient)
 
     val bus = Bus()
     bus.register(StartConversation::class, StartConversationHandler(conversations, clock))
-    bus.register(SendMessage::class, SendMessageHandler(conversations, llm, clock))
+    bus.register(SendMessage::class, SendMessageHandler(conversations, messages, llm, clock))
     bus.register(GetConversation::class, GetConversationHandler(database))
 
     return createWebApp(

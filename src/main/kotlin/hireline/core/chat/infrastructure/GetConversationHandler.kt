@@ -3,8 +3,8 @@ package hireline.core.chat.infrastructure
 import hireline.core.chat.app.ConversationDto
 import hireline.core.chat.app.GetConversation
 import hireline.core.chat.app.MessageDto
-import hireline.core.chat.domain.ConversationId
-import hireline.core.sharedkernel.NotFoundError
+import hireline.core.chat.domain.conversations.ConversationId
+import hireline.core.chat.domain.conversations.ConversationNotFoundError
 import hireline.platform.bus.QueryHandler
 import hireline.platform.jooq.Tables.CONVERSATIONS
 import hireline.platform.jooq.Tables.MESSAGES
@@ -15,7 +15,7 @@ class GetConversationHandler(private val database: DSLContext) :
     override fun handle(query: GetConversation): ConversationDto {
         val id = ConversationId.from(query.conversationId)
         if (!database.fetchExists(CONVERSATIONS, CONVERSATIONS.ID.eq(id.value))) {
-            throw NotFoundError("Conversation $id does not exist")
+            throw ConversationNotFoundError(id)
         }
         val messages =
             database
