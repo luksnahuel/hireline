@@ -41,6 +41,7 @@ dependencies {
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
     testImplementation(libs.testcontainers.postgresql)
+    testImplementation(libs.archunit)
 }
 
 jooq {

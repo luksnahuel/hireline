@@ -25,6 +25,7 @@ A session says a behavior is done only when each check holds, and each one is sh
 2. The linter passes.
 3. `git diff` shows no existing test weakened: no changed assertion, no removed or skipped test.
 4. No special case in the code exists only to make a test pass. No command shows this one, so review checks it.
+5. The diff follows `docs/shapes.md`. No command shows this one either: the report lists every deviation with its reason.
 
 Then it stops at ready to commit:
 - It reports the decisions it made, not just the actions, and what it skipped or didn't check.

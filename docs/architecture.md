@@ -20,13 +20,14 @@ From Kamil Grzybek, "Modular Monolith: A Primer" (2019), and Herberto Graça, "E
 
 ## Layers inside a component
 - `domain`: model, value objects, and repository interfaces. A repository is a domain concept, not only a port. It imports nothing outside its own component's domain and the shared kernel.
-- `app`: the contract (commands, queries and their DTOs), command handlers, and the driven ports that aren't repositories (LLM, embeddings). It imports only its own component's domain.
+- `app`: the contract (commands, queries and their DTOs), command handlers, and the driven ports that aren't repositories (LLM, embeddings). It imports only its own component's domain and the bus contracts in `platform` (`Command`, `Query`, their handlers, `CreatedDto`). Its DTOs are `@Serializable`: they're the wire models, and driving adapters don't copy them.
 - `infrastructure`: driven adapters, which implement the component's ports, and pure-read query handlers. Both use `platform`.
 
 ## Shared kernel
 - `core/sharedkernel` holds the base error types every component's domain extends: `DomainError` (400) and `NotFoundError` (404). `NotFoundError` extends `DomainError`, and so does every later base type. A new base type comes only when a rule needs a status the existing ones don't give.
 - Driving adapters map an error by its base type, never by a component's error class. Anything that isn't a `DomainError` is a 500.
 - The response body carries the error's class name and its message. The class name is part of the API: renaming an error class is renaming a public name.
+- It also holds `Id`, the base of every typed id: a UUID v7 made by the domain, so ids sort by creation time. A raw id that isn't a UUID is a `MalformedIdError` (400).
 
 ## Commands and queries
 - A command changes state. A query only reads, and changes nothing.
@@ -38,8 +39,8 @@ From Kamil Grzybek, "Modular Monolith: A Primer" (2019), and Herberto Graça, "E
 ## Outside the core
 - Driving adapters live outside `core`, one top-level package each (`webapi`).
 - Driving adapters (`webapi` now; MCP and the scheduler later) send commands and queries through the bus. They import only the bus, the app layer's commands, queries and DTOs, and the shared kernel's error types. They never import `domain` or `infrastructure`.
-- Commands, queries and their results carry only primitives and DTOs made of primitives. No domain type crosses the entry point except an error that extends `DomainError`, thrown through it. Handlers turn primitives into value objects, so validation runs in the core the same way for every caller.
-- `platform`: tools with no business logic (config, database, migrations, the bus, the LLM HTTP client). It imports no component and no driving adapter.
+- Commands, queries and their results carry only primitives and DTOs made of primitives. A command's result may also be a stream of primitives that the caller reads and closes. No domain type crosses the entry point except an error that extends `DomainError`, thrown through it. Handlers turn primitives into value objects, so validation runs in the core the same way for every caller.
+- `platform`: tools with no business logic (config, database, migrations, the bus and its use-case log, the LLM HTTP client). It imports no component and no driving adapter.
 - `Main.kt`: the composition root, the only place that imports everything. It registers every handler explicitly, one line per handler: no annotations, no classpath scanning.
 
 ## Command/query bus
@@ -47,6 +48,6 @@ From Kamil Grzybek, "Modular Monolith: A Primer" (2019), and Herberto Graça, "E
 - Why: one pipeline for cross-cutting concerns and one entry point for every delivery mechanism. The indirection is worth it.
 
 ## How each rule is enforced
-- Architecture test: every rule above that the import graph shows.
+- Architecture test (`ArchitectureTest`, ArchUnit): every rule above that the import graph shows.
 - Review: writes to another component's tables, and no business logic in driving adapters.
 - Parked until a second component has tables: splitting the generated table classes by component (a schema per component, or a codegen rule), so that table access shows up as imports.

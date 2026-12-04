@@ -3,6 +3,7 @@
 @docs/workflow.md
 @docs/conventions.md
 @docs/architecture.md
+@docs/shapes.md
 
 Before writing or changing tests, read docs/testing.md
 
