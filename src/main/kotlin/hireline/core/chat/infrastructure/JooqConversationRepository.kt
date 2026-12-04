@@ -6,6 +6,8 @@ import hireline.core.chat.domain.Message
 import hireline.core.chat.domain.Role
 import hireline.platform.jooq.Tables.CONVERSATIONS
 import hireline.platform.jooq.Tables.MESSAGES
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.UUID
 import org.jooq.DSLContext
 
@@ -15,6 +17,7 @@ class JooqConversationRepository(private val database: DSLContext) : Conversatio
             val db = transaction.dsl()
             db.insertInto(CONVERSATIONS)
                 .set(CONVERSATIONS.ID, conversation.id)
+                .set(CONVERSATIONS.CREATED_AT, columnValueOf(conversation.createdAt))
                 .onConflict(CONVERSATIONS.ID)
                 .doNothing()
                 .execute()
@@ -25,6 +28,7 @@ class JooqConversationRepository(private val database: DSLContext) : Conversatio
                     .set(MESSAGES.POSITION, position)
                     .set(MESSAGES.ROLE, columnValueOf(message.role))
                     .set(MESSAGES.TEXT, message.text)
+                    .set(MESSAGES.CREATED_AT, columnValueOf(message.createdAt))
                     .onConflict(MESSAGES.ID)
                     .doNothing()
                     .execute()
@@ -33,16 +37,25 @@ class JooqConversationRepository(private val database: DSLContext) : Conversatio
     }
 
     override fun findBy(id: UUID): Conversation? {
-        if (!database.fetchExists(CONVERSATIONS, CONVERSATIONS.ID.eq(id))) return null
+        val conversation = database.fetchOne(CONVERSATIONS, CONVERSATIONS.ID.eq(id)) ?: return null
         val messages =
             database
                 .selectFrom(MESSAGES)
                 .where(MESSAGES.CONVERSATION_ID.eq(id))
                 .orderBy(MESSAGES.POSITION)
-                .fetch { record -> Message(record.id, roleOf(record.role), record.text) }
-        return Conversation(id, messages)
+                .fetch { record ->
+                    Message(
+                        record.id,
+                        roleOf(record.role),
+                        record.text,
+                        record.createdAt.toInstant(),
+                    )
+                }
+        return Conversation(id, conversation.createdAt.toInstant(), messages)
     }
 }
+
+private fun columnValueOf(instant: Instant) = instant.atOffset(ZoneOffset.UTC)
 
 private fun columnValueOf(role: Role) =
     when (role) {

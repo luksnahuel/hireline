@@ -17,6 +17,7 @@ import hireline.platform.waitForDatabase
 import hireline.webapi.createWebApp
 import io.javalin.Javalin
 import java.net.http.HttpClient
+import java.time.Clock
 import kotlin.system.exitProcess
 import org.slf4j.LoggerFactory
 
@@ -24,14 +25,14 @@ private val log = LoggerFactory.getLogger("hireline.Main")
 
 fun main() {
     try {
-        start(Config.fromEnv())
+        start(Config.fromEnv(), Clock.systemUTC())
     } catch (e: Exception) {
         log.error("Startup failed", e)
         exitProcess(1)
     }
 }
 
-fun start(config: Config): Javalin {
+fun start(config: Config, clock: Clock): Javalin {
     log.info("Starting with {}", config)
     val dataSource = createDataSource(config)
     waitForDatabase(dataSource)
@@ -49,8 +50,8 @@ fun start(config: Config): Javalin {
         )
 
     val bus = Bus()
-    bus.register(StartConversation::class, StartConversationHandler(conversations))
-    bus.register(SendMessage::class, SendMessageHandler(conversations, llm))
+    bus.register(StartConversation::class, StartConversationHandler(conversations, clock))
+    bus.register(SendMessage::class, SendMessageHandler(conversations, llm, clock))
     bus.register(GetConversation::class, GetConversationHandler(database))
 
     return createWebApp(dataSource, bus).start(config.httpPort)

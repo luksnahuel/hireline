@@ -7,7 +7,10 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpRequest.BodyPublishers
 import java.net.http.HttpResponse.BodyHandlers
+import java.time.Clock
 import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.UUID
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -125,6 +128,7 @@ class ChatEndToEndTest {
                         llmApiKey = FakeLlmProvider.API_KEY,
                         llmModel = "fake-model",
                     ),
+                    Clock.fixed(Instant.parse("2026-01-15T10:00:00Z"), ZoneOffset.UTC),
                 )
             api = HirelineApi("http://localhost:${app.port()}")
         }

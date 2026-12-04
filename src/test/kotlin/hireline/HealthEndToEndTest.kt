@@ -5,6 +5,7 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.time.Clock
 import java.time.Duration
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -25,6 +26,7 @@ class HealthEndToEndTest {
                     llmApiKey = "unused",
                     llmModel = "unused",
                 ),
+                Clock.systemUTC(),
             )
         try {
             assertEquals(200, healthStatus(app.port()))
