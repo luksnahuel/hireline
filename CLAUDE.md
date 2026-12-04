@@ -10,6 +10,7 @@ Before writing or changing tests, read docs/testing.md
 - Kotlin on JDK 25 (Temurin), Gradle with Kotlin DSL and the wrapper
 - Javalin (HTTP), Flyway (migrations), PostgreSQL 18 + pgvector
 - jOOQ for database access, with classes generated from the local database
+- kotlinx.serialization for JSON, wired into Javalin through its JsonMapper
 - JUnit + Testcontainers for tests
 - The LLM is called over plain HTTP, with no client library
 - Versions: `gradle/libs.versions.toml`, `.sdkmanrc`, `compose.yaml`, `.github/workflows/ci.yml`
@@ -18,11 +19,12 @@ Before writing or changing tests, read docs/testing.md
 
 ## Package layout (`src/main/kotlin/hireline`)
 - `Main.kt`: `main()` and `start()`, the composition root
-- `core/<component>/{domain,app,infrastructure}`: one package per component, created when its first code lands. None has code yet
+- `core/<component>/{domain,app,infrastructure}`: one package per component, created when its first code lands. Only `chat` has code
 - `core/sharedkernel`: the base error types every component's domain extends
-- `platform`: config, database, migrations
+- `platform`: config, database, migrations, the command/query bus
 - `webapi`: Javalin app and routes
 - Migrations: `src/main/resources/db/migration`
+- Gherkin specs: `docs/specs`
 - Generated jOOQ classes: `src/generated/jooq` (`hireline.platform.jooq`). Committed, so CI needs no database. Never edited by hand
 
 ## Commands

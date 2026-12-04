@@ -3,6 +3,7 @@ import org.jooq.meta.kotlin.*
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ktfmt)
     alias(libs.plugins.jooq)
     application
@@ -30,6 +31,7 @@ dependencies {
     implementation(libs.flyway.core)
     implementation(libs.dotenv)
     implementation(libs.jooq)
+    implementation(libs.kotlinx.serialization.json)
     jooqGenerator(libs.postgresql)
     runtimeOnly(libs.flyway.postgresql)
     implementation(libs.slf4j.api)

@@ -15,7 +15,17 @@ class HealthEndToEndTest {
         val postgres = pgvectorContainer()
         postgres.start()
         val app =
-            start(Config(postgres.jdbcUrl, postgres.username, postgres.password, httpPort = 0))
+            start(
+                Config(
+                    postgres.jdbcUrl,
+                    postgres.username,
+                    postgres.password,
+                    httpPort = 0,
+                    llmBaseUrl = "http://localhost:1",
+                    llmApiKey = "unused",
+                    llmModel = "unused",
+                ),
+            )
         try {
             assertEquals(200, healthStatus(app.port()))
 

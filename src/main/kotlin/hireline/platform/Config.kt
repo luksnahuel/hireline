@@ -7,13 +7,26 @@ class Config(
     val dbUser: String,
     val dbPassword: String,
     val httpPort: Int,
+    val llmBaseUrl: String,
+    val llmApiKey: String,
+    val llmModel: String,
 ) {
-    // Leaves out the password, so the config can be logged.
-    override fun toString() = "Config(dbUrl=$dbUrl, dbUser=$dbUser, httpPort=$httpPort)"
+    // Leaves out the password and the API key, so the config can be logged.
+    override fun toString() =
+        "Config(dbUrl=$dbUrl, dbUser=$dbUser, httpPort=$httpPort, llmBaseUrl=$llmBaseUrl, llmModel=$llmModel)"
 
     companion object {
         fun fromEnv(env: Map<String, String> = loadEnv()): Config {
-            val names = listOf("DB_URL", "DB_USER", "DB_PASSWORD", "HTTP_PORT")
+            val names =
+                listOf(
+                    "DB_URL",
+                    "DB_USER",
+                    "DB_PASSWORD",
+                    "HTTP_PORT",
+                    "LLM_BASE_URL",
+                    "LLM_API_KEY",
+                    "LLM_MODEL",
+                )
             val missing = names.filter { env[it].isNullOrBlank() }
             require(missing.isEmpty()) {
                 "Missing environment variables: ${missing.joinToString()}"
@@ -26,6 +39,9 @@ class Config(
                 dbPassword = env.getValue("DB_PASSWORD"),
                 httpPort =
                     requireNotNull(port.toIntOrNull()) { "HTTP_PORT is not a number: $port" },
+                llmBaseUrl = env.getValue("LLM_BASE_URL"),
+                llmApiKey = env.getValue("LLM_API_KEY"),
+                llmModel = env.getValue("LLM_MODEL"),
             )
         }
     }
