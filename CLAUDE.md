@@ -9,6 +9,7 @@ Before writing or changing tests, read docs/testing.md
 ## Stack
 - Kotlin on JDK 25 (Temurin), Gradle with Kotlin DSL and the wrapper
 - Javalin (HTTP), Flyway (migrations), PostgreSQL 18 + pgvector
+- jOOQ for database access, with classes generated from the local database
 - JUnit + Testcontainers for tests
 - The LLM is called over plain HTTP, with no client library
 - Versions: `gradle/libs.versions.toml`, `.sdkmanrc`, `compose.yaml`, `.github/workflows/ci.yml`
@@ -22,6 +23,7 @@ Before writing or changing tests, read docs/testing.md
 - `platform`: config, database, migrations
 - `webapi`: Javalin app and routes
 - Migrations: `src/main/resources/db/migration`
+- Generated jOOQ classes: `src/generated/jooq` (`hireline.platform.jooq`). Committed, so CI needs no database. Never edited by hand
 
 ## Commands
 - Build: `./gradlew build`
@@ -29,5 +31,6 @@ Before writing or changing tests, read docs/testing.md
 - Test: `./gradlew test` (needs Docker; on Colima, export `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock` and `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`)
 - Local Postgres: `docker compose up -d --wait`
 - Local env: `cp .env.example .env` (`.env` is gitignored; only `.env.example` is committed)
+- Regenerate jOOQ classes after a migration: start local Postgres, `./gradlew run` once so Flyway migrates it, then `./gradlew generateJooq`
 - Run: `./gradlew run` (the app reads `.env` via dotenv-java; variables already set in the shell win)
 - Health: `curl localhost:7070/health`
