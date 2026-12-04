@@ -21,7 +21,7 @@ class ChatCompletionsClient(private val settings: LlmSettings) : ChatClient, Aut
             val body = response.body().use { it.readAllBytes().decodeToString() }
             throw LlmProviderError(response.statusCode(), body)
         }
-        return ChatCompletionsTokenStream(response.body())
+        return EventStreamTokens(response.body())
     }
 
     override fun close() = http.close()
@@ -35,10 +35,10 @@ class ChatCompletionsClient(private val settings: LlmSettings) : ChatClient, Aut
 
     private fun requestFor(messages: List<ChatMessage>): HttpRequest {
         val body =
-            ChatCompletionRequest(
+            Request(
                 model = settings.model,
                 stream = true,
-                messages = messages.map { WireMessage(roleOf(it.role), it.content) },
+                messages = messages.map { Message(roleOf(it.role), it.content) },
             )
         return HttpRequest.newBuilder(URI("${settings.baseUrl}/chat/completions"))
             .timeout(settings.firstByteTimeout)
@@ -47,58 +47,55 @@ class ChatCompletionsClient(private val settings: LlmSettings) : ChatClient, Aut
             .POST(BodyPublishers.ofString(json.encodeToString(body)))
             .build()
     }
-}
 
-private class ChatCompletionsTokenStream(private val body: InputStream) : TokenStream {
-    private val lines = body.bufferedReader().lineSequence().iterator()
-    private var ended = false
-
-    override fun nextToken(): String? {
-        while (!ended) {
-            if (!lines.hasNext()) throw LlmIncompleteAnswerError()
-            val data = dataOf(lines.next()) ?: continue
-            if (data == END_OF_STREAM) {
-                ended = true
-            } else {
-                val token = contentOf(data)
-                if (token != null) return token
-            }
+    private fun roleOf(role: ChatRoles) =
+        when (role) {
+            ChatRoles.User -> "user"
+            ChatRoles.Assistant -> "assistant"
         }
-        return null
+
+    private class EventStreamTokens(private val body: InputStream) : TokenStream {
+        private val lines = body.bufferedReader().lineSequence().iterator()
+        private var ended = false
+
+        override fun nextToken(): String? {
+            while (!ended) {
+                if (!lines.hasNext()) throw LlmIncompleteAnswerError()
+                val data = dataOf(lines.next()) ?: continue
+                if (data == END_OF_STREAM) {
+                    ended = true
+                } else {
+                    val token = contentOf(data)
+                    if (token != null) return token
+                }
+            }
+            return null
+        }
+
+        override fun close() = body.close()
+
+        private fun dataOf(line: String): String? =
+            if (line.startsWith("data:")) line.removePrefix("data:").removePrefix(" ") else null
+
+        private fun contentOf(data: String): String? =
+            json.decodeFromString<Chunk>(data).choices.firstOrNull()?.delta?.content?.takeIf {
+                it.isNotEmpty()
+            }
     }
 
-    override fun close() = body.close()
+    @Serializable
+    private class Request(val model: String, val stream: Boolean, val messages: List<Message>)
+
+    @Serializable private class Message(val role: String, val content: String)
+
+    @Serializable private class Chunk(val choices: List<Choice>)
+
+    @Serializable private class Choice(val delta: Delta)
+
+    @Serializable private class Delta(val content: String? = null)
+
+    private companion object {
+        const val END_OF_STREAM = "[DONE]"
+        val json = Json { ignoreUnknownKeys = true }
+    }
 }
-
-private const val END_OF_STREAM = "[DONE]"
-
-private val json = Json { ignoreUnknownKeys = true }
-
-private fun dataOf(line: String): String? =
-    if (line.startsWith("data:")) line.removePrefix("data:").removePrefix(" ") else null
-
-private fun contentOf(data: String): String? =
-    json.decodeFromString<ChatCompletionChunk>(data).choices.firstOrNull()?.delta?.content?.takeIf {
-        it.isNotEmpty()
-    }
-
-private fun roleOf(role: ChatRoles) =
-    when (role) {
-        ChatRoles.User -> "user"
-        ChatRoles.Assistant -> "assistant"
-    }
-
-@Serializable
-private class ChatCompletionRequest(
-    val model: String,
-    val stream: Boolean,
-    val messages: List<WireMessage>,
-)
-
-@Serializable private class WireMessage(val role: String, val content: String)
-
-@Serializable private class ChatCompletionChunk(val choices: List<Choice>)
-
-@Serializable private class Choice(val delta: Delta)
-
-@Serializable private class Delta(val content: String? = null)
