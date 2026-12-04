@@ -12,6 +12,7 @@ Feature: Chat, slice 1 (happy path)
     And the provider will answer with the tokens "Hello", " there", "!"
     When I send the message "Hi"
     Then I receive the tokens "Hello", " there", "!" one at a time
+    And then a done event carrying the id of the stored answer
     And the conversation holds, in order:
       | role      | text         |
       | user      | Hi           |
@@ -46,3 +47,31 @@ Feature: Chat, slice 1 (happy path)
       | Action     | action            |
       | Reading    | read              |
       | Sending to | send a message to |
+
+  Scenario Outline: <Action> a conversation with a malformed id gives a 400
+    When I <action> the conversation "not-a-uuid"
+    Then the response is 400 Bad Request
+
+    Examples:
+      | Action     | action            |
+      | Reading    | read              |
+      | Sending to | send a message to |
+
+  Scenario: Sending a blank message gives a 400, and nothing is stored or sent
+    Given a conversation
+    When I send the message "   "
+    Then the response is 400 Bad Request
+    And the conversation has no messages
+    And the provider receives nothing
+
+  Scenario: Sending a body that doesn't parse gives a 400
+    Given a conversation
+    When I send a message whose body isn't valid JSON
+    Then the response is 400 Bad Request
+
+  Scenario: Sending without accepting an event stream gives a 406, and nothing is stored or sent
+    Given a conversation
+    When I send the message "Hi" without accepting an event stream
+    Then the response is 406 Not Acceptable
+    And the conversation has no messages
+    And the provider receives nothing
