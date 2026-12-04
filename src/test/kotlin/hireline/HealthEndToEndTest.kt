@@ -1,6 +1,9 @@
 package hireline
 
-import hireline.platform.Config
+import hireline.platform.DatabaseSettings
+import hireline.platform.HttpSettings
+import hireline.platform.LlmSettings
+import hireline.platform.Settings
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -17,14 +20,14 @@ class HealthEndToEndTest {
         postgres.start()
         val app =
             start(
-                Config(
-                    postgres.jdbcUrl,
-                    postgres.username,
-                    postgres.password,
-                    httpPort = 0,
-                    llmBaseUrl = "http://localhost:1",
-                    llmApiKey = "unused",
-                    llmModel = "unused",
+                Settings(
+                    DatabaseSettings(postgres.jdbcUrl, postgres.username, postgres.password),
+                    HttpSettings(port = 0),
+                    LlmSettings(
+                        baseUrl = "http://localhost:1",
+                        apiKey = "unused",
+                        model = "unused",
+                    ),
                 ),
                 Clock.systemUTC(),
             )

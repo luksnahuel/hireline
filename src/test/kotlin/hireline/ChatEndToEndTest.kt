@@ -1,6 +1,9 @@
 package hireline
 
-import hireline.platform.Config
+import hireline.platform.DatabaseSettings
+import hireline.platform.HttpSettings
+import hireline.platform.LlmSettings
+import hireline.platform.Settings
 import io.javalin.Javalin
 import java.net.URI
 import java.net.http.HttpClient
@@ -119,14 +122,10 @@ class ChatEndToEndTest {
             provider.start()
             app =
                 start(
-                    Config(
-                        dbUrl = postgres.jdbcUrl,
-                        dbUser = postgres.username,
-                        dbPassword = postgres.password,
-                        httpPort = 0,
-                        llmBaseUrl = provider.baseUrl,
-                        llmApiKey = FakeLlmProvider.API_KEY,
-                        llmModel = "fake-model",
+                    Settings(
+                        DatabaseSettings(postgres.jdbcUrl, postgres.username, postgres.password),
+                        HttpSettings(port = 0),
+                        LlmSettings(provider.baseUrl, FakeLlmProvider.API_KEY, "fake-model"),
                     ),
                     Clock.fixed(Instant.parse("2026-01-15T10:00:00Z"), ZoneOffset.UTC),
                 )

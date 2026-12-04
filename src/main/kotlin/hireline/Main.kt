@@ -8,7 +8,7 @@ import hireline.core.chat.app.StartConversationHandler
 import hireline.core.chat.infrastructure.ChatCompletionsLanguageModel
 import hireline.core.chat.infrastructure.GetConversationHandler
 import hireline.core.chat.infrastructure.JooqConversationRepository
-import hireline.platform.Config
+import hireline.platform.Settings
 import hireline.platform.bus.Bus
 import hireline.platform.createDataSource
 import hireline.platform.createDslContext
@@ -25,16 +25,16 @@ private val log = LoggerFactory.getLogger("hireline.Main")
 
 fun main() {
     try {
-        start(Config.fromEnv(), Clock.systemUTC())
+        start(Settings.fromEnv(), Clock.systemUTC())
     } catch (e: Exception) {
         log.error("Startup failed", e)
         exitProcess(1)
     }
 }
 
-fun start(config: Config, clock: Clock): Javalin {
-    log.info("Starting with {}", config)
-    val dataSource = createDataSource(config)
+fun start(settings: Settings, clock: Clock): Javalin {
+    log.info("Starting with {}", settings)
+    val dataSource = createDataSource(settings.database)
     waitForDatabase(dataSource)
     runMigrations(dataSource)
     val database = createDslContext(dataSource)
@@ -44,9 +44,9 @@ fun start(config: Config, clock: Clock): Javalin {
     val llm =
         ChatCompletionsLanguageModel(
             httpClient,
-            config.llmBaseUrl,
-            config.llmApiKey,
-            config.llmModel,
+            settings.llm.baseUrl,
+            settings.llm.apiKey,
+            settings.llm.model,
         )
 
     val bus = Bus()
@@ -54,5 +54,6 @@ fun start(config: Config, clock: Clock): Javalin {
     bus.register(SendMessage::class, SendMessageHandler(conversations, llm, clock))
     bus.register(GetConversation::class, GetConversationHandler(database))
 
-    return createWebApp(dataSource, bus, onStopped = { dataSource.close() }).start(config.httpPort)
+    return createWebApp(dataSource, bus, onStopped = { dataSource.close() })
+        .start(settings.http.port)
 }
