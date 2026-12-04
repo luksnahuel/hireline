@@ -22,7 +22,7 @@ Before writing or changing tests, read docs/testing.md
 - `Main.kt`: `main()` and `start()`, the composition root
 - `core/<component>/{domain,app,infrastructure}`: one package per component, created when its first code lands. Only `chat` has code
 - `core/sharedkernel`: the base error types every component's domain extends
-- `platform`: config, database, migrations, the command/query bus
+- `platform`: settings, database, migrations, the command/query bus and its use-case log, the LLM client
 - `webapi`: Javalin app and routes
 - Migrations: `src/main/resources/db/migration`
 - Gherkin specs: `docs/specs`
