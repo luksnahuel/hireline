@@ -28,6 +28,7 @@ ktfmt {
 dependencies {
     implementation(libs.javalin)
     implementation(libs.postgresql)
+    implementation(libs.hikaricp)
     implementation(libs.flyway.core)
     implementation(libs.dotenv)
     implementation(libs.jooq)

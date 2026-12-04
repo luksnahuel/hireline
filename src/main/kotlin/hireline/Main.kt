@@ -54,5 +54,5 @@ fun start(config: Config, clock: Clock): Javalin {
     bus.register(SendMessage::class, SendMessageHandler(conversations, llm, clock))
     bus.register(GetConversation::class, GetConversationHandler(database))
 
-    return createWebApp(dataSource, bus).start(config.httpPort)
+    return createWebApp(dataSource, bus, onStopped = { dataSource.close() }).start(config.httpPort)
 }

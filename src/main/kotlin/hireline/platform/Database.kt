@@ -1,18 +1,25 @@
 package hireline.platform
 
+import com.zaxxer.hikari.HikariConfig
+import com.zaxxer.hikari.HikariDataSource
 import javax.sql.DataSource
 import org.jooq.DSLContext
 import org.jooq.SQLDialect
 import org.jooq.impl.DSL
-import org.postgresql.ds.PGSimpleDataSource
 
-fun createDataSource(config: Config): DataSource =
-    PGSimpleDataSource().apply {
-        setURL(config.dbUrl)
-        user = config.dbUser
-        password = config.dbPassword
-        connectTimeout = 3 // seconds
-    }
+fun createDataSource(config: Config): HikariDataSource =
+    HikariDataSource(
+        HikariConfig().apply {
+            jdbcUrl = config.dbUrl
+            username = config.dbUser
+            password = config.dbPassword
+            maximumPoolSize = config.dbPoolSize
+            initializationFailTimeout = -1
+            connectionTimeout = 3_000
+            // Shorter than connectionTimeout, so a timeout carries the SQLState the retry reads.
+            addDataSourceProperty("connectTimeout", 2)
+        },
+    )
 
 fun waitForDatabase(dataSource: DataSource) {
     retryDatabaseConnection { dataSource.connection.use {} }

@@ -10,12 +10,15 @@ class Config(
     val llmBaseUrl: String,
     val llmApiKey: String,
     val llmModel: String,
+    val dbPoolSize: Int = DEFAULT_DB_POOL_SIZE,
 ) {
     // Leaves out the password and the API key, so the config can be logged.
     override fun toString() =
-        "Config(dbUrl=$dbUrl, dbUser=$dbUser, httpPort=$httpPort, llmBaseUrl=$llmBaseUrl, llmModel=$llmModel)"
+        "Config(dbUrl=$dbUrl, dbUser=$dbUser, dbPoolSize=$dbPoolSize, httpPort=$httpPort, llmBaseUrl=$llmBaseUrl, llmModel=$llmModel)"
 
     companion object {
+        const val DEFAULT_DB_POOL_SIZE = 10
+
         fun fromEnv(env: Map<String, String> = loadEnv()): Config {
             val names =
                 listOf(
@@ -42,6 +45,10 @@ class Config(
                 llmBaseUrl = env.getValue("LLM_BASE_URL"),
                 llmApiKey = env.getValue("LLM_API_KEY"),
                 llmModel = env.getValue("LLM_MODEL"),
+                dbPoolSize =
+                    env["DB_POOL_SIZE"]?.let { size ->
+                        requireNotNull(size.toIntOrNull()) { "DB_POOL_SIZE is not a number: $size" }
+                    } ?: DEFAULT_DB_POOL_SIZE,
             )
         }
     }
