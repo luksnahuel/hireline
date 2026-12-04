@@ -1,14 +1,15 @@
 package hireline.core.chat.infrastructure
 
 import hireline.core.chat.domain.Conversation
+import hireline.core.chat.domain.ConversationId
 import hireline.core.chat.domain.ConversationRepository
 import hireline.core.chat.domain.Message
+import hireline.core.chat.domain.MessageId
 import hireline.core.chat.domain.Role
 import hireline.platform.jooq.Tables.CONVERSATIONS
 import hireline.platform.jooq.Tables.MESSAGES
 import java.time.Instant
 import java.time.ZoneOffset
-import java.util.UUID
 import org.jooq.DSLContext
 
 class JooqConversationRepository(private val database: DSLContext) : ConversationRepository {
@@ -16,15 +17,15 @@ class JooqConversationRepository(private val database: DSLContext) : Conversatio
         database.transaction { transaction ->
             val db = transaction.dsl()
             db.insertInto(CONVERSATIONS)
-                .set(CONVERSATIONS.ID, conversation.id)
+                .set(CONVERSATIONS.ID, conversation.id.value)
                 .set(CONVERSATIONS.CREATED_AT, columnValueOf(conversation.createdAt))
                 .onConflict(CONVERSATIONS.ID)
                 .doNothing()
                 .execute()
             conversation.messages.forEachIndexed { position, message ->
                 db.insertInto(MESSAGES)
-                    .set(MESSAGES.ID, message.id)
-                    .set(MESSAGES.CONVERSATION_ID, conversation.id)
+                    .set(MESSAGES.ID, message.id.value)
+                    .set(MESSAGES.CONVERSATION_ID, conversation.id.value)
                     .set(MESSAGES.POSITION, position)
                     .set(MESSAGES.ROLE, columnValueOf(message.role))
                     .set(MESSAGES.TEXT, message.text)
@@ -36,16 +37,17 @@ class JooqConversationRepository(private val database: DSLContext) : Conversatio
         }
     }
 
-    override fun findBy(id: UUID): Conversation? {
-        val conversation = database.fetchOne(CONVERSATIONS, CONVERSATIONS.ID.eq(id)) ?: return null
+    override fun findBy(id: ConversationId): Conversation? {
+        val conversation =
+            database.fetchOne(CONVERSATIONS, CONVERSATIONS.ID.eq(id.value)) ?: return null
         val messages =
             database
                 .selectFrom(MESSAGES)
-                .where(MESSAGES.CONVERSATION_ID.eq(id))
+                .where(MESSAGES.CONVERSATION_ID.eq(id.value))
                 .orderBy(MESSAGES.POSITION)
                 .fetch { record ->
                     Message(
-                        record.id,
+                        MessageId(record.id),
                         roleOf(record.role),
                         record.text,
                         record.createdAt.toInstant(),

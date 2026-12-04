@@ -32,6 +32,7 @@ dependencies {
     implementation(libs.dotenv)
     implementation(libs.jooq)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.uuid.creator)
     jooqGenerator(libs.postgresql)
     runtimeOnly(libs.flyway.postgresql)
     implementation(libs.slf4j.api)
