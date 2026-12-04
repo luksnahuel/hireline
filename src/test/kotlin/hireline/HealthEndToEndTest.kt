@@ -8,17 +8,11 @@ import java.net.http.HttpResponse
 import java.time.Duration
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import org.testcontainers.postgresql.PostgreSQLContainer
-import org.testcontainers.utility.DockerImageName
 
 class HealthEndToEndTest {
-    private val image =
-        DockerImageName.parse(System.getProperty("pgvectorImage"))
-            .asCompatibleSubstituteFor("postgres")
-
     @Test
     fun `health is 200 while Postgres is up and 503 after it stops`() {
-        val postgres = PostgreSQLContainer(image)
+        val postgres = pgvectorContainer()
         postgres.start()
         val app =
             start(Config(postgres.jdbcUrl, postgres.username, postgres.password, httpPort = 0))
