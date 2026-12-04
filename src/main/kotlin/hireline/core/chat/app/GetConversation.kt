@@ -1,6 +1,8 @@
 package hireline.core.chat.app
 
-data class GetConversation(val conversationId: String)
+import hireline.platform.bus.Query
+
+data class GetConversation(val conversationId: String) : Query<ConversationDto>
 
 data class ConversationDto(val id: String, val messages: List<MessageDto>)
 

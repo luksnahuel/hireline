@@ -1,7 +1,7 @@
 package hireline.webapi
 
 import hireline.core.sharedkernel.DomainError
-import hireline.platform.Bus
+import hireline.platform.bus.Bus
 import io.javalin.Javalin
 import javax.sql.DataSource
 

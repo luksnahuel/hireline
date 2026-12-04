@@ -9,7 +9,10 @@ import com.tngtech.archunit.lang.ConditionEvents
 import com.tngtech.archunit.lang.SimpleConditionEvent
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
 import hireline.core.sharedkernel.DomainError
-import hireline.platform.Bus
+import hireline.platform.bus.Command
+import hireline.platform.bus.CommandHandler
+import hireline.platform.bus.Query
+import hireline.platform.bus.QueryHandler
 import org.junit.jupiter.api.Test
 
 class ArchitectureTest {
@@ -31,16 +34,17 @@ class ArchitectureTest {
     }
 
     @Test
-    fun `an app layer depends only on its own component's domain and app, serialization and the language`() {
+    fun `an app layer depends only on its own component's domain and app, the bus contracts, serialization and the language`() {
         classes()
             .that()
             .resideInAPackage("hireline.core.*.app..")
             .should(
                 dependOnlyOn(
-                    "its own component's domain and app, serialization and the language",
+                    "its own component's domain and app, the bus contracts, serialization and the language",
                 ) { origin, target ->
                     target.isIn("hireline.core.${origin.component}.domain..") ||
                         target.isIn("hireline.core.${origin.component}.app..") ||
+                        BUS_CONTRACTS.any { target.isEquivalentTo(it) } ||
                         target.isIn("kotlinx.serialization..") ||
                         target.isLanguage()
                 },
@@ -90,7 +94,7 @@ class ArchitectureTest {
                     "itself, the bus, app contracts, shared kernel errors and libraries",
                 ) { _, target ->
                     target.isIn("hireline.webapi..") ||
-                        target.isEquivalentTo(Bus::class.java) ||
+                        target.isIn("hireline.platform.bus..") ||
                         target.isIn("hireline.core.*.app..") ||
                         target.isIn(SHARED_KERNEL) &&
                             target.isAssignableTo(DomainError::class.java) ||
@@ -115,6 +119,10 @@ class ArchitectureTest {
 
     companion object {
         private const val SHARED_KERNEL = "hireline.core.sharedkernel.."
+        private val BUS_CONTRACTS =
+            listOf(Command::class, Query::class, CommandHandler::class, QueryHandler::class).map {
+                it.java
+            }
         private val LANGUAGE =
             listOf(
                 "java.lang..",
