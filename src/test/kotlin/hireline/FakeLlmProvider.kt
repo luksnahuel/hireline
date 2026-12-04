@@ -26,6 +26,9 @@ class FakeLlmProvider {
     val lastRequest: ProviderRequest
         get() = requests.last()
 
+    val requestCount: Int
+        get() = requests.size
+
     fun start() {
         server.start(0)
     }
@@ -38,6 +41,11 @@ class FakeLlmProvider {
         answers += tokens.toList()
     }
 
+    fun forgetEverything() {
+        answers.clear()
+        requests.clear()
+    }
+
     private fun complete(ctx: Context) {
         if (ctx.header("Authorization") != "Bearer $API_KEY") {
             ctx.status(HttpStatus.UNAUTHORIZED)
@@ -46,7 +54,12 @@ class FakeLlmProvider {
         requests += json.decodeFromString(ProviderRequest.serializer(), ctx.body())
         val tokens = answers.poll() ?: throw IllegalStateException("No answer queued")
         val events = listOf(openingChunk()) + tokens.map(::contentChunk) + closingChunk() + "[DONE]"
-        ctx.contentType("text/event-stream").result(events.joinToString("") { "data: $it\n\n" })
+        ctx.contentType("text/event-stream")
+        val body = ctx.res().outputStream
+        for (event in events) {
+            body.write("data: $event\n\n".toByteArray())
+            body.flush()
+        }
     }
 
     private fun openingChunk() =
