@@ -1,6 +1,10 @@
 package hireline.platform.bus
 
 import kotlin.reflect.KClass
+import kotlin.time.TimeSource
+import org.slf4j.LoggerFactory
+
+private val log = LoggerFactory.getLogger(Bus::class.java)
 
 class Bus {
     private val handlers = mutableMapOf<KClass<*>, (Any) -> Any?>()
@@ -25,6 +29,15 @@ class Bus {
         val handle =
             handlers[request::class]
                 ?: throw IllegalStateException("${request::class.qualifiedName} has no handler")
-        return handle(request) as R
+        val started = TimeSource.Monotonic.markNow()
+        try {
+            val result = handle(request) as R
+            log.info("{} took {} ms", request, started.elapsedNow().inWholeMilliseconds)
+            return result
+        } catch (e: Exception) {
+            val elapsed = started.elapsedNow().inWholeMilliseconds
+            log.info("{} failed after {} ms with {}", request, elapsed, e.javaClass.simpleName)
+            throw e
+        }
     }
 }

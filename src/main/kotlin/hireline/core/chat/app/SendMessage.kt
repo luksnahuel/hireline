@@ -6,7 +6,10 @@ import hireline.platform.bus.CommandHandler
 import java.util.UUID
 
 class SendMessage(val conversationId: String, val text: String, val onToken: (String) -> Unit) :
-    Command<Unit>
+    Command<Unit> {
+    override fun toString() =
+        "SendMessage(conversationId=$conversationId, textLength=${text.length})"
+}
 
 class SendMessageHandler(
     private val conversations: ConversationRepository,
