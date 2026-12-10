@@ -1,4 +1,4 @@
-package hireline.core.chat.infrastructure
+package hireline.core.chat.infrastructure.llm
 
 import hireline.core.chat.app.messages.LanguageModel
 import hireline.core.chat.app.messages.ModelAnswer

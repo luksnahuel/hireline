@@ -3,10 +3,10 @@ package hireline
 import hireline.core.chat.app.conversations.GetConversation
 import hireline.core.chat.app.conversations.StartConversation
 import hireline.core.chat.app.messages.SendMessage
-import hireline.core.chat.infrastructure.ChatClientLanguageModel
-import hireline.core.chat.infrastructure.GetConversationHandler
-import hireline.core.chat.infrastructure.JooqConversations
-import hireline.core.chat.infrastructure.JooqMessages
+import hireline.core.chat.infrastructure.llm.ChatClientLanguageModel
+import hireline.core.chat.infrastructure.queries.GetConversationHandler
+import hireline.core.chat.infrastructure.repositories.JooqConversations
+import hireline.core.chat.infrastructure.repositories.JooqMessages
 import hireline.platform.Settings
 import hireline.platform.bus.Bus
 import hireline.platform.createDataSource
@@ -42,7 +42,7 @@ fun start(settings: Settings): Javalin {
 
     val bus = Bus()
     bus.register(StartConversation::class, StartConversation.Handler(conversations))
-    bus.register(SendMessage::class, SendMessage.Handler(conversations, messages, llm))
+    bus.register(SendMessage::class, SendMessage.Handler(messages, llm))
     bus.register(GetConversation::class, GetConversationHandler(database))
 
     return createWebApp(

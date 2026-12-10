@@ -1,4 +1,4 @@
-package hireline.core.chat.infrastructure
+package hireline.core.chat.infrastructure.repositories
 
 import hireline.core.chat.domain.conversations.Conversation
 import hireline.core.chat.domain.conversations.ConversationId

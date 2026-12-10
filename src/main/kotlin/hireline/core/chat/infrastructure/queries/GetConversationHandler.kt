@@ -1,4 +1,4 @@
-package hireline.core.chat.infrastructure
+package hireline.core.chat.infrastructure.queries
 
 import hireline.core.chat.app.conversations.GetConversation
 import hireline.core.chat.app.conversations.models.ConversationDto
@@ -33,7 +33,7 @@ private fun messagesOf(conversationId: Field<UUID>): Field<List<MessageDto>> =
             select(MESSAGES.ID, MESSAGES.ROLE, MESSAGES.TEXT, MESSAGES.CREATED_AT)
                 .from(MESSAGES)
                 .where(MESSAGES.CONVERSATION_ID.eq(conversationId))
-                .orderBy(MESSAGES.POSITION),
+                .orderBy(MESSAGES.SEQUENCE),
         )
         .convertFrom { records ->
             records.map { (id, role, text, createdAt) ->

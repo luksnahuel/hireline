@@ -50,59 +50,59 @@ public class MessagesRecord extends UpdatableRecordImpl<MessagesRecord> {
     }
 
     /**
-     * Setter for <code>public.messages.position</code>.
-     */
-    public void setPosition(Integer value) {
-        set(2, value);
-    }
-
-    /**
-     * Getter for <code>public.messages.position</code>.
-     */
-    public Integer getPosition() {
-        return (Integer) get(2);
-    }
-
-    /**
      * Setter for <code>public.messages.role</code>.
      */
     public void setRole(String value) {
-        set(3, value);
+        set(2, value);
     }
 
     /**
      * Getter for <code>public.messages.role</code>.
      */
     public String getRole() {
-        return (String) get(3);
+        return (String) get(2);
     }
 
     /**
      * Setter for <code>public.messages.text</code>.
      */
     public void setText(String value) {
-        set(4, value);
+        set(3, value);
     }
 
     /**
      * Getter for <code>public.messages.text</code>.
      */
     public String getText() {
-        return (String) get(4);
+        return (String) get(3);
     }
 
     /**
      * Setter for <code>public.messages.created_at</code>.
      */
     public void setCreatedAt(OffsetDateTime value) {
-        set(5, value);
+        set(4, value);
     }
 
     /**
      * Getter for <code>public.messages.created_at</code>.
      */
     public OffsetDateTime getCreatedAt() {
-        return (OffsetDateTime) get(5);
+        return (OffsetDateTime) get(4);
+    }
+
+    /**
+     * Setter for <code>public.messages.sequence</code>.
+     */
+    public void setSequence(Long value) {
+        set(5, value);
+    }
+
+    /**
+     * Getter for <code>public.messages.sequence</code>.
+     */
+    public Long getSequence() {
+        return (Long) get(5);
     }
 
     // -------------------------------------------------------------------------
@@ -128,15 +128,15 @@ public class MessagesRecord extends UpdatableRecordImpl<MessagesRecord> {
     /**
      * Create a detached, initialised MessagesRecord
      */
-    public MessagesRecord(UUID id, UUID conversationId, Integer position, String role, String text, OffsetDateTime createdAt) {
+    public MessagesRecord(UUID id, UUID conversationId, String role, String text, OffsetDateTime createdAt, Long sequence) {
         super(Messages.MESSAGES);
 
         setId(id);
         setConversationId(conversationId);
-        setPosition(position);
         setRole(role);
         setText(text);
         setCreatedAt(createdAt);
+        setSequence(sequence);
         resetTouchedOnNotNull();
     }
 }

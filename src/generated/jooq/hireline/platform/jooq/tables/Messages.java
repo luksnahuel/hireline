@@ -19,6 +19,7 @@ import org.jooq.Check;
 import org.jooq.Condition;
 import org.jooq.Field;
 import org.jooq.ForeignKey;
+import org.jooq.Identity;
 import org.jooq.InverseForeignKey;
 import org.jooq.Name;
 import org.jooq.Path;
@@ -72,11 +73,6 @@ public class Messages extends TableImpl<MessagesRecord> {
     public final TableField<MessagesRecord, UUID> CONVERSATION_ID = createField(DSL.name("conversation_id"), SQLDataType.UUID.nullable(false), this, "");
 
     /**
-     * The column <code>public.messages.position</code>.
-     */
-    public final TableField<MessagesRecord, Integer> POSITION = createField(DSL.name("position"), SQLDataType.INTEGER.nullable(false), this, "");
-
-    /**
      * The column <code>public.messages.role</code>.
      */
     public final TableField<MessagesRecord, String> ROLE = createField(DSL.name("role"), SQLDataType.CLOB.nullable(false), this, "");
@@ -90,6 +86,11 @@ public class Messages extends TableImpl<MessagesRecord> {
      * The column <code>public.messages.created_at</code>.
      */
     public final TableField<MessagesRecord, OffsetDateTime> CREATED_AT = createField(DSL.name("created_at"), SQLDataType.TIMESTAMPWITHTIMEZONE(6).nullable(false).defaultValue(DSL.field(DSL.raw("now()"), SQLDataType.TIMESTAMPWITHTIMEZONE)), this, "");
+
+    /**
+     * The column <code>public.messages.sequence</code>.
+     */
+    public final TableField<MessagesRecord, Long> SEQUENCE = createField(DSL.name("sequence"), SQLDataType.BIGINT.nullable(false).generatedAlwaysAsIdentity(), this, "");
 
     private Messages(Name alias, Table<MessagesRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
@@ -159,13 +160,13 @@ public class Messages extends TableImpl<MessagesRecord> {
     }
 
     @Override
-    public UniqueKey<MessagesRecord> getPrimaryKey() {
-        return Keys.MESSAGES_PKEY;
+    public Identity<MessagesRecord, Long> getIdentity() {
+        return (Identity<MessagesRecord, Long>) super.getIdentity();
     }
 
     @Override
-    public List<UniqueKey<MessagesRecord>> getUniqueKeys() {
-        return Arrays.asList(Keys.MESSAGES_CONVERSATION_ID_POSITION_KEY);
+    public UniqueKey<MessagesRecord> getPrimaryKey() {
+        return Keys.MESSAGES_PKEY;
     }
 
     @Override

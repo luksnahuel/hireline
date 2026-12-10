@@ -29,7 +29,6 @@ public class Keys {
     // -------------------------------------------------------------------------
 
     public static final UniqueKey<ConversationsRecord> CONVERSATIONS_PKEY = Internal.createUniqueKey(Conversations.CONVERSATIONS, DSL.name("conversations_pkey"), new TableField[] { Conversations.CONVERSATIONS.ID }, true);
-    public static final UniqueKey<MessagesRecord> MESSAGES_CONVERSATION_ID_POSITION_KEY = Internal.createUniqueKey(Messages.MESSAGES, DSL.name("messages_conversation_id_position_key"), new TableField[] { Messages.MESSAGES.CONVERSATION_ID, Messages.MESSAGES.POSITION }, true);
     public static final UniqueKey<MessagesRecord> MESSAGES_PKEY = Internal.createUniqueKey(Messages.MESSAGES, DSL.name("messages_pkey"), new TableField[] { Messages.MESSAGES.ID }, true);
 
     // -------------------------------------------------------------------------

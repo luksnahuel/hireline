@@ -1,6 +1,7 @@
-package hireline.core.chat.infrastructure
+package hireline.core.chat.infrastructure.repositories
 
 import hireline.core.chat.domain.conversations.ConversationId
+import hireline.core.chat.domain.conversations.ConversationNotFoundError
 import hireline.core.chat.domain.messages.Message
 import hireline.core.chat.domain.messages.MessageId
 import hireline.core.chat.domain.messages.Messages
@@ -9,46 +10,41 @@ import hireline.platform.jooq.Tables.MESSAGES
 import hireline.platform.jooq.tables.records.MessagesRecord
 import java.time.ZoneOffset
 import org.jooq.DSLContext
-import org.jooq.impl.DSL.coalesce
-import org.jooq.impl.DSL.max
-import org.jooq.impl.DSL.select
-import org.jooq.impl.DSL.value
+import org.jooq.exception.DataAccessException
+import org.postgresql.util.PSQLException
 
 class JooqMessages(private val database: DSLContext) : Messages {
     override fun add(message: Message) {
         val snapshot = message.snapshot()
-        val conversationId = snapshot.conversationId.value
-        database
-            .insertInto(
-                MESSAGES,
-                MESSAGES.ID,
-                MESSAGES.CONVERSATION_ID,
-                MESSAGES.POSITION,
-                MESSAGES.ROLE,
-                MESSAGES.TEXT,
-                MESSAGES.CREATED_AT,
-            )
-            .select(
-                select(
-                        value(snapshot.id.value),
-                        value(conversationId),
-                        coalesce(max(MESSAGES.POSITION).plus(1), 0),
-                        value(columnValueOf(snapshot.role)),
-                        value(snapshot.text),
-                        value(snapshot.createdAt.atOffset(ZoneOffset.UTC)),
-                    )
-                    .from(MESSAGES)
-                    .where(MESSAGES.CONVERSATION_ID.eq(conversationId)),
-            )
-            .execute()
+        try {
+            database
+                .insertInto(MESSAGES)
+                .set(MESSAGES.ID, snapshot.id.value)
+                .set(MESSAGES.CONVERSATION_ID, snapshot.conversationId.value)
+                .set(MESSAGES.ROLE, columnValueOf(snapshot.role))
+                .set(MESSAGES.TEXT, snapshot.text)
+                .set(MESSAGES.CREATED_AT, snapshot.createdAt.atOffset(ZoneOffset.UTC))
+                .execute()
+        } catch (e: DataAccessException) {
+            if (e.isMissingConversation()) {
+                throw ConversationNotFoundError(snapshot.conversationId)
+            }
+            throw e
+        }
     }
 
     override fun historyOf(conversationId: ConversationId): List<Message> =
         database
             .selectFrom(MESSAGES)
             .where(MESSAGES.CONVERSATION_ID.eq(conversationId.value))
-            .orderBy(MESSAGES.POSITION)
+            .orderBy(MESSAGES.SEQUENCE)
             .fetch(::messageOf)
+}
+
+private fun DataAccessException.isMissingConversation(): Boolean {
+    if (sqlState() != POSTGRES_FOREIGN_KEY_VIOLATION) return false
+    val pgError = getCause(PSQLException::class.java) ?: return false
+    return pgError.serverErrorMessage?.constraint == CONVERSATION_FK_CONSTRAINT
 }
 
 private fun messageOf(record: MessagesRecord) =
@@ -74,3 +70,6 @@ private fun roleOf(columnValue: String) =
         "assistant" -> Roles.Assistant
         else -> throw IllegalStateException("messages.role holds an unknown role: $columnValue")
     }
+
+private const val POSTGRES_FOREIGN_KEY_VIOLATION = "23503"
+private const val CONVERSATION_FK_CONSTRAINT = "messages_conversation_id_fkey"
