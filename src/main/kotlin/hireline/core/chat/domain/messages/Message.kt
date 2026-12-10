@@ -1,7 +1,7 @@
 package hireline.core.chat.domain.messages
 
 import hireline.core.chat.domain.conversations.ConversationId
-import java.time.Clock
+import hireline.platform.time.Clock
 import java.time.Instant
 
 class Message
@@ -26,13 +26,13 @@ private constructor(
     )
 
     companion object {
-        fun fromUser(conversationId: ConversationId, text: String, clock: Clock): Message {
+        fun fromUser(conversationId: ConversationId, text: String): Message {
             if (text.isBlank()) throw BlankMessageError()
-            return Message(MessageId.generate(), conversationId, Roles.User, text, clock.instant())
+            return Message(MessageId(), conversationId, Roles.User, text, Clock.now())
         }
 
-        fun fromAssistant(conversationId: ConversationId, text: String, clock: Clock) =
-            Message(MessageId.generate(), conversationId, Roles.Assistant, text, clock.instant())
+        fun fromAssistant(conversationId: ConversationId, text: String) =
+            Message(MessageId(), conversationId, Roles.Assistant, text, Clock.now())
 
         fun from(snapshot: Snapshot) =
             Message(

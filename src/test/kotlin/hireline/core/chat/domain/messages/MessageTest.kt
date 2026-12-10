@@ -1,7 +1,6 @@
 package hireline.core.chat.domain.messages
 
 import hireline.core.chat.domain.conversations.ConversationId
-import java.time.Clock
 import org.junit.jupiter.api.Named
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
@@ -11,11 +10,9 @@ class MessageTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("blankTexts")
     fun `a message from the user can't be blank`(text: String) {
-        val conversationId = ConversationId.generate()
+        val conversationId = ConversationId()
 
-        assertThrows<BlankMessageError> {
-            Message.fromUser(conversationId, text, Clock.systemUTC())
-        }
+        assertThrows<BlankMessageError> { Message.fromUser(conversationId, text) }
     }
 
     companion object {

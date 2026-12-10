@@ -4,9 +4,8 @@ import hireline.platform.DatabaseSettings
 import hireline.platform.HttpSettings
 import hireline.platform.LlmSettings
 import hireline.platform.Settings
-import java.time.Clock
+import hireline.platform.time.Clock
 import java.time.Instant
-import java.time.ZoneOffset
 import org.junit.jupiter.api.extension.ExtensionContext
 import org.junit.jupiter.api.extension.ParameterContext
 import org.junit.jupiter.api.extension.ParameterResolver
@@ -21,11 +20,15 @@ class RunningHireline private constructor() : AutoCloseable {
                 HttpSettings(port = 0),
                 LlmSettings(provider.baseUrl, FakeLlmProvider.API_KEY, "fake-model"),
             ),
-            Clock.fixed(Instant.parse("2026-01-15T10:00:00Z"), ZoneOffset.UTC),
         )
     val api = HirelineApi("http://localhost:${app.port()}")
 
+    init {
+        Clock.stoppedAt(Instant.parse("2026-01-15T10:00:00Z"))
+    }
+
     override fun close() {
+        Clock.live()
         app.stop()
         provider.stop()
         postgres.stop()

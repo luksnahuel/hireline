@@ -17,7 +17,7 @@ import org.jooq.impl.DSL.select
 class GetConversationHandler(private val database: DSLContext) :
     QueryHandler<GetConversation, ConversationDto> {
     override fun handle(query: GetConversation): ConversationDto {
-        val id = ConversationId.from(query.conversationId)
+        val id = ConversationId(query.conversationId)
         return database
             .select(CONVERSATIONS.ID, messagesOf(CONVERSATIONS.ID))
             .from(CONVERSATIONS)

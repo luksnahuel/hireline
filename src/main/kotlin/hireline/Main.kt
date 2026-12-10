@@ -16,20 +16,19 @@ import hireline.platform.runMigrations
 import hireline.platform.waitForDatabase
 import hireline.webapi.createWebApp
 import io.javalin.Javalin
-import java.time.Clock
 import kotlin.system.exitProcess
 import org.slf4j.LoggerFactory
 
 fun main() {
     try {
-        start(Settings.fromEnv(), Clock.systemUTC())
+        start(Settings.fromEnv())
     } catch (e: Exception) {
         log.error("Startup failed", e)
         exitProcess(1)
     }
 }
 
-fun start(settings: Settings, clock: Clock): Javalin {
+fun start(settings: Settings): Javalin {
     log.info("Starting with {}", settings)
     val dataSource = createDataSource(settings.database)
     waitForDatabase(dataSource)
@@ -42,8 +41,8 @@ fun start(settings: Settings, clock: Clock): Javalin {
     val llm = ChatClientLanguageModel(chatClient)
 
     val bus = Bus()
-    bus.register(StartConversation::class, StartConversation.Handler(conversations, clock))
-    bus.register(SendMessage::class, SendMessage.Handler(conversations, messages, llm, clock))
+    bus.register(StartConversation::class, StartConversation.Handler(conversations))
+    bus.register(SendMessage::class, SendMessage.Handler(conversations, messages, llm))
     bus.register(GetConversation::class, GetConversationHandler(database))
 
     return createWebApp(

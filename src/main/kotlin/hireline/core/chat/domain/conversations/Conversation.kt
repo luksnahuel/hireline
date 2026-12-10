@@ -1,6 +1,6 @@
 package hireline.core.chat.domain.conversations
 
-import java.time.Clock
+import hireline.platform.time.Clock
 import java.time.Instant
 
 class Conversation private constructor(val id: ConversationId, val createdAt: Instant) {
@@ -11,7 +11,7 @@ class Conversation private constructor(val id: ConversationId, val createdAt: In
     data class Snapshot(val id: ConversationId, val createdAt: Instant)
 
     companion object {
-        fun start(clock: Clock) = Conversation(ConversationId.generate(), clock.instant())
+        fun start() = Conversation(ConversationId(), Clock.now())
 
         fun from(snapshot: Snapshot) = Conversation(snapshot.id, snapshot.createdAt)
     }

@@ -14,20 +14,22 @@ import hireline.platform.bus.CommandHandler
 import hireline.platform.bus.CreatedDto
 import hireline.platform.bus.Query
 import hireline.platform.bus.QueryHandler
+import hireline.platform.time.Clock
 import org.junit.jupiter.api.Test
 
 class ArchitectureTest {
     @Test
-    fun `a domain depends only on its own component's domain, the shared kernel and the language`() {
+    fun `a domain depends only on its own component's domain, the shared kernel, the clock and the language`() {
         classes()
             .that()
             .resideInAPackage("hireline.core.*.domain..")
             .should(
-                dependOnlyOn("its own component's domain, the shared kernel and the language") {
-                    origin,
-                    target ->
+                dependOnlyOn(
+                    "its own component's domain, the shared kernel, the clock and the language",
+                ) { origin, target ->
                     target.isIn("hireline.core.${origin.component}.domain..") ||
                         target.isIn(SHARED_KERNEL) ||
+                        target.isEquivalentTo(CLOCK) ||
                         target.isLanguage()
                 },
             )
@@ -73,13 +75,15 @@ class ArchitectureTest {
     }
 
     @Test
-    fun `the shared kernel depends on nothing else in hireline`() {
+    fun `the shared kernel depends only on itself, the clock and libraries`() {
         classes()
             .that()
             .resideInAPackage(SHARED_KERNEL)
             .should(
-                dependOnlyOn("itself and libraries") { _, target ->
-                    target.isIn(SHARED_KERNEL) || !target.isIn("hireline..")
+                dependOnlyOn("itself, the clock and libraries") { _, target ->
+                    target.isIn(SHARED_KERNEL) ||
+                        target.isEquivalentTo(CLOCK) ||
+                        !target.isIn("hireline..")
                 },
             )
             .check(hireline)
@@ -120,6 +124,7 @@ class ArchitectureTest {
 
     companion object {
         private const val SHARED_KERNEL = "hireline.core.sharedkernel.."
+        private val CLOCK = Clock::class.java
         private val BUS_CONTRACTS =
             listOf(
                     Command::class,

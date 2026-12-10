@@ -5,13 +5,12 @@ import hireline.core.chat.domain.conversations.Conversations
 import hireline.platform.bus.Command
 import hireline.platform.bus.CommandHandler
 import hireline.platform.bus.CreatedDto
-import java.time.Clock
 
 data object StartConversation : Command<CreatedDto> {
-    class Handler(private val conversations: Conversations, private val clock: Clock) :
+    class Handler(private val conversations: Conversations) :
         CommandHandler<StartConversation, CreatedDto> {
         override fun handle(command: StartConversation): CreatedDto {
-            val conversation = Conversation.start(clock)
+            val conversation = Conversation.start()
             conversations.add(conversation)
             return CreatedDto(conversation.id.toString())
         }

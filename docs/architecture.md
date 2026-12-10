@@ -27,7 +27,7 @@ From Kamil Grzybek, "Modular Monolith: A Primer" (2019), and Herberto Graça, "E
 - `core/sharedkernel` holds the base error types every component's domain extends: `DomainError` (400) and `NotFoundError` (404). `NotFoundError` extends `DomainError`, and so does every later base type. A new base type comes only when a rule needs a status the existing ones don't give.
 - Driving adapters map an error by its base type, never by a component's error class. Anything that isn't a `DomainError` is a 500.
 - The response body carries the error's class name and its message. The class name is part of the API: renaming an error class is renaming a public name.
-- It also holds `Id`, the base of every typed id: a UUID v7 made by the domain, so ids sort by creation time. A raw id that isn't a UUID is a `MalformedIdError` (400).
+- It also holds `Id`, the base of every typed id: a UUID v7 made by the domain, so ids sort by creation time. A raw id that isn't a UUID is an `InvalidIdError` (400).
 
 ## Commands and queries
 - A command changes state. A query only reads, and changes nothing.
