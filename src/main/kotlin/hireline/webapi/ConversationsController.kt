@@ -53,7 +53,7 @@ class ConversationsController(private val bus: Bus) {
             while (!client.terminated()) {
                 val token = answer.nextToken()
                 if (token == null) {
-                    client.sendEvent("done", Json.encodeToString(DoneEvent(answer.answerId)))
+                    client.sendEvent("done", Json.encodeToString(DoneEvent(answer.messageId)))
                     return
                 }
                 client.sendEvent("token", Json.encodeToString(TokenEvent(token)))
@@ -65,5 +65,5 @@ class ConversationsController(private val bus: Bus) {
 
     @Serializable private class TokenEvent(val text: String)
 
-    @Serializable private class DoneEvent(val answerId: String)
+    @Serializable private class DoneEvent(val messageId: String)
 }

@@ -40,7 +40,7 @@ class ChatEndToEndTest(hireline: RunningHireline) {
 
         assertEquals(listOf("Hello", " there", "!"), answer.tokens)
         val messages = api.readConversation(id).messages
-        assertEquals(messages.last().id, answer.answerId)
+        assertEquals(messages.last().id, answer.messageId)
         assertEquals(
             listOf("user" to "Hi", "assistant" to "Hello there!"),
             messages.map { it.role to it.text },

@@ -14,6 +14,10 @@ private constructor(
 ) {
     fun snapshot() = Snapshot(id, conversationId, role, text, createdAt)
 
+    override fun equals(other: Any?) = other is Message && id == other.id
+
+    override fun hashCode() = id.hashCode()
+
     override fun toString() =
         "Message(id=$id, conversationId=$conversationId, role=$role, textLength=${text.length})"
 
@@ -27,12 +31,14 @@ private constructor(
 
     companion object {
         fun fromUser(conversationId: ConversationId, text: String): Message {
-            if (text.isBlank()) throw BlankMessageError()
+            if (text.isBlank()) throw EmptyMessageError()
             return Message(MessageId(), conversationId, Roles.User, text, Clock.now())
         }
 
-        fun fromAssistant(conversationId: ConversationId, text: String) =
-            Message(MessageId(), conversationId, Roles.Assistant, text, Clock.now())
+        fun fromAssistant(conversationId: ConversationId, text: String): Message {
+            if (text.isBlank()) throw EmptyMessageError()
+            return Message(MessageId(), conversationId, Roles.Assistant, text, Clock.now())
+        }
 
         fun from(snapshot: Snapshot) =
             Message(

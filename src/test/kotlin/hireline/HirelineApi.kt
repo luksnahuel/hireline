@@ -89,11 +89,11 @@ class HirelineApi(private val baseUrl: String) {
         assertEquals(List(tokens.size) { "token" }, tokens.map { it.name })
         return Answer(
             tokens = tokens.map { Json.decodeFromString<TokenJson>(it.data).text },
-            answerId = Json.decodeFromString<DoneJson>(done.data).answerId,
+            messageId = Json.decodeFromString<DoneJson>(done.data).messageId,
         )
     }
 
-    class Answer(val tokens: List<String>, val answerId: String)
+    class Answer(val tokens: List<String>, val messageId: String)
 
     private class Event(val name: String, val data: String)
 
@@ -113,5 +113,5 @@ class HirelineApi(private val baseUrl: String) {
 
     @Serializable private class TokenJson(val text: String)
 
-    @Serializable private class DoneJson(val answerId: String)
+    @Serializable private class DoneJson(val messageId: String)
 }
