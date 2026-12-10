@@ -4,8 +4,6 @@ import kotlin.reflect.KClass
 import kotlin.time.TimeSource
 import org.slf4j.LoggerFactory
 
-private val log = LoggerFactory.getLogger(Bus::class.java)
-
 class Bus {
     private val handlers = mutableMapOf<KClass<*>, (Any) -> Any?>()
 
@@ -41,3 +39,5 @@ class Bus {
         }
     }
 }
+
+private val log = LoggerFactory.getLogger(Bus::class.java)

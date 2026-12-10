@@ -1,6 +1,10 @@
 package hireline.platform.llm
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
 enum class ChatRoles {
-    User,
-    Assistant,
+    @SerialName("user") User,
+    @SerialName("assistant") Assistant,
 }

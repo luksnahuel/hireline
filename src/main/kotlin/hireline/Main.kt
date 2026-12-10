@@ -11,7 +11,7 @@ import hireline.platform.Settings
 import hireline.platform.bus.Bus
 import hireline.platform.createDataSource
 import hireline.platform.createDslContext
-import hireline.platform.llm.ChatCompletionsClient
+import hireline.platform.llm.chatcompletions.ChatCompletionsClient
 import hireline.platform.runMigrations
 import hireline.platform.waitForDatabase
 import hireline.webapi.createWebApp
@@ -19,8 +19,6 @@ import io.javalin.Javalin
 import java.time.Clock
 import kotlin.system.exitProcess
 import org.slf4j.LoggerFactory
-
-private val log = LoggerFactory.getLogger("hireline.Main")
 
 fun main() {
     try {
@@ -58,3 +56,5 @@ fun start(settings: Settings, clock: Clock): Javalin {
         )
         .start(settings.http.port)
 }
+
+private val log = LoggerFactory.getLogger("hireline.Main")

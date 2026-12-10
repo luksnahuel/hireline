@@ -8,16 +8,12 @@ import kotlin.time.DurationUnit
 import kotlin.time.TimeSource
 import org.slf4j.LoggerFactory
 
-private val log = LoggerFactory.getLogger("hireline.platform.Retry")
-
-private const val UNABLE_TO_CONNECT_SQLSTATE = "08001"
-
 fun retryDatabaseConnection(
     delay: Duration = 1.seconds,
     timeout: Duration = 60.seconds,
     action: () -> Unit,
 ) {
-    val start = TimeSource.Monotonic.markNow()
+    val started = TimeSource.Monotonic.markNow()
     var attempts = 0
     while (true) {
         attempts++
@@ -25,23 +21,37 @@ fun retryDatabaseConnection(
             action()
             return
         } catch (e: SQLException) {
-            if (e.sqlState != UNABLE_TO_CONNECT_SQLSTATE) {
-                log.error("not retrying: SQLState {}", e.sqlState)
-                throw e
-            }
-            val elapsed = start.elapsedNow()
-            if (elapsed >= timeout) {
-                val seconds = "%.1f".format(Locale.ROOT, elapsed.toDouble(DurationUnit.SECONDS))
-                log.error(
-                    "gave up after {} attempts in {} s, last SQLState {}",
-                    attempts,
-                    seconds,
-                    e.sqlState,
-                )
-                throw e
-            }
-            log.warn("attempt {} failed (SQLState {}), retrying in {}", attempts, e.sqlState, delay)
-            Thread.sleep(delay.inWholeMilliseconds)
+            handleFailure(e, attempts, started.elapsedNow(), timeout, delay)
         }
     }
 }
+
+private fun handleFailure(
+    error: SQLException,
+    attempts: Int,
+    elapsed: Duration,
+    timeout: Duration,
+    delay: Duration,
+) {
+    if (error.sqlState != POSTGRES_UNABLE_TO_CONNECT) {
+        log.error("not retrying: SQLState {}", error.sqlState)
+        throw error
+    }
+    if (elapsed >= timeout) {
+        log.error(
+            "gave up after {} attempts in {} s, last SQLState {}",
+            attempts,
+            formatSeconds(elapsed),
+            error.sqlState,
+        )
+        throw error
+    }
+    log.warn("attempt {} failed (SQLState {}), retrying in {}", attempts, error.sqlState, delay)
+    Thread.sleep(delay.inWholeMilliseconds)
+}
+
+private fun formatSeconds(duration: Duration): String =
+    "%.1f".format(Locale.ROOT, duration.toDouble(DurationUnit.SECONDS))
+
+private const val POSTGRES_UNABLE_TO_CONNECT = "08001"
+private val log = LoggerFactory.getLogger("hireline.platform.Retry")
