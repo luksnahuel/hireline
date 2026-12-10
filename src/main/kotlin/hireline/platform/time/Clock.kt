@@ -1,6 +1,7 @@
 package hireline.platform.time
 
 import java.time.Instant
+import kotlin.concurrent.Volatile
 
 object Clock {
     @Volatile private var fixed: Instant? = null
