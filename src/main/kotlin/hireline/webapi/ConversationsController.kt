@@ -5,17 +5,17 @@ import hireline.core.chat.app.conversations.StartConversation
 import hireline.core.chat.app.messages.AnswerStream
 import hireline.core.chat.app.messages.SendMessage
 import hireline.platform.bus.Bus
+import hireline.webapi.models.DoneEvent
+import hireline.webapi.models.SendMessageRequest
+import hireline.webapi.models.TokenEvent
 import io.javalin.config.RoutesConfig
 import io.javalin.http.Context
 import io.javalin.http.Header
 import io.javalin.http.HttpStatus
 import io.javalin.http.sse.SseClient
 import io.javalin.http.sse.SseHandler
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-
-private const val EVENT_STREAM = "text/event-stream"
 
 class ConversationsController(private val bus: Bus) {
     fun registerRoutes(routes: RoutesConfig) {
@@ -45,7 +45,7 @@ class ConversationsController(private val bus: Bus) {
         try {
             Json.decodeFromString(SendMessageRequest.serializer(), ctx.body())
         } catch (e: SerializationException) {
-            throw MalformedBodyError(e)
+            throw InvalidBodyError(e)
         }
 
     private fun streamAnswer(answer: AnswerStream, client: SseClient) {
@@ -60,10 +60,6 @@ class ConversationsController(private val bus: Bus) {
             }
         }
     }
-
-    @Serializable private class SendMessageRequest(val text: String)
-
-    @Serializable private class TokenEvent(val text: String)
-
-    @Serializable private class DoneEvent(val messageId: String)
 }
+
+private const val EVENT_STREAM = "text/event-stream"
