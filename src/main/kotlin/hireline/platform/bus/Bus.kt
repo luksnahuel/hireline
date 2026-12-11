@@ -38,6 +38,6 @@ class Bus {
             throw e
         }
     }
-}
 
-private val log = LoggerFactory.getLogger(Bus::class.java)
+    private val log = LoggerFactory.getLogger(Bus::class.java)
+}

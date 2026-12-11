@@ -26,7 +26,8 @@ class HealthController(private val dataSource: DataSource) {
             ctx.status(HttpStatus.SERVICE_UNAVAILABLE).result("database unavailable")
         }
     }
+
+    private val log = LoggerFactory.getLogger(HealthController::class.java)
 }
 
 private const val QUERY_TIMEOUT_SECONDS = 3
-private val log = LoggerFactory.getLogger(HealthController::class.java)
