@@ -20,8 +20,8 @@ From Kamil Grzybek, "Modular Monolith: A Primer" (2019), and Herberto Graça, "E
 
 ## Layers inside a component
 - `domain`: model, value objects, and repository interfaces. A repository is a domain concept, not only a port. It imports nothing outside its own component's domain and the shared kernel.
-- `app`: the contract (commands, queries and their DTOs), command handlers, and the driven ports that aren't repositories (LLM, embeddings). It imports only its own component's domain and the bus contracts in `platform` (`Command`, `Query`, their handlers, `CreatedDto`). Its DTOs are `@Serializable`: they're the wire models, and driving adapters don't copy them.
-- `infrastructure`: driven adapters, which implement the component's ports, and pure-read query handlers. Both use `platform`.
+- `app`: the contract (commands, queries, DTOs, and return stream models) and command handlers. It imports only its own component's domain and depth-1 `platform` capability contracts (`platform/<capability>/`, excluding `Bus`) directly instead of duplicating them as component ports. Its DTOs are `@Serializable`: they're the wire models, and driving adapters don't copy them.
+- `infrastructure`: driven adapters (repositories and cross-component adapters) and pure-read query handlers. Both may use `platform` and `infrastructure.jooq.generated`.
 
 ## Shared kernel
 - `core/sharedkernel` holds the base error types every component's domain extends: `DomainError` (400) and `NotFoundError` (404). `NotFoundError` extends `DomainError`, and so does every later base type. A new base type comes only when a rule needs a status the existing ones don't give.
@@ -40,7 +40,9 @@ From Kamil Grzybek, "Modular Monolith: A Primer" (2019), and Herberto Graça, "E
 - Driving adapters live outside `core`, one top-level package each (`webapi`).
 - Driving adapters (`webapi` now; MCP and the scheduler later) send commands and queries through the bus. They import only the bus, the app layer's commands, queries and DTOs, and the shared kernel's error types. They never import `domain` or `infrastructure`.
 - Commands, queries and their results carry only primitives and DTOs made of primitives. A command's result may also be a stream of primitives that the caller reads and closes. No domain type crosses the entry point except an error that extends `DomainError`, thrown through it. Handlers turn primitives into value objects, so validation runs in the core the same way for every caller.
-- `platform`: tools with no business logic (config, database, migrations, the bus and its use-case log, the LLM HTTP client). It imports no component and no driving adapter.
+- `platform`: reusable, business-agnostic technical capabilities (`bus/`, `time/`, `llm/`). Every capability puts its contract at depth-1 (`platform/<capability>/`, which `core/*/app` may import, excluding `Bus`) and concrete provider implementations in a sub-package (`platform/<capability>/<provider>/`, wired only by `Main.kt`). It imports no component, no driving adapter, no `startup`, and no generated jOOQ classes.
+- `startup`: process boot wiring (env settings, DB pool, retry, migrations) used only by `Main.kt` (and test bootstrap). It depends only on `startup`, `platform`, and libraries.
+- `infrastructure.jooq.generated`: hireline's generated jOOQ table and record classes, used only by `core/*/infrastructure`.
 - `Main.kt`: the composition root, the only place that imports everything. It registers every handler explicitly, one line per handler: no annotations, no classpath scanning.
 
 ## Command/query bus

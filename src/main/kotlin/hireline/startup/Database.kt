@@ -1,4 +1,4 @@
-package hireline.platform
+package hireline.startup
 
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource

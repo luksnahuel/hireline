@@ -18,7 +18,7 @@ Before writing code, check `docs/architecture.md`, `docs/conventions.md`, `docs/
 | What | Location |
 |---|---|
 | Command (with nested `Handler`) or Query | `src/main/kotlin/<root>/core/<component>/app/<area>/` |
-| DTOs | `src/main/kotlin/<root>/core/<component>/app/<area>/models/` |
+| Return models (DTOs, stream wrappers) | `src/main/kotlin/<root>/core/<component>/app/<area>/models/` |
 | Pure-read query handler | `src/main/kotlin/<root>/core/<component>/infrastructure/queries/` |
 | Wire-only request or SSE event models | `src/main/kotlin/<root>/webapi/models/` |
 | HTTP controller | `src/main/kotlin/<root>/webapi/` |
@@ -51,7 +51,7 @@ Before writing code, check `docs/architecture.md`, `docs/conventions.md`, `docs/
 - Parse JSON request bodies with `Json.decodeFromString`, catching `SerializationException` and throwing `InvalidBodyError`.
 - On streaming endpoints, check the `Accept` header for `text/event-stream` and throw `NotAcceptableError` if absent.
 - Send one command or query through `Bus` and write DTOs directly; keep wire-only request and SSE event models in `webapi/models/`.
-- Put private request parsers, stream helpers, and constants at the bottom of the file.
+- Keep private request parsers and stream helpers inside the controller class body (stepdown order) and constants in its `companion object`.
 - Skeleton: [examples/NotesController.kt](examples/NotesController.kt).
 - Register every handler explicitly with `bus.register(...)` in `Main.kt` and every controller in `WebApp.kt`.
 

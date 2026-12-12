@@ -23,11 +23,12 @@ Recipes for recurring tasks (`add-aggregate`, `add-usecase`) live in `.claude/sk
 - `Main.kt`: `main()` and `start()`, the composition root
 - `core/<component>/{domain,app,infrastructure}`: one package per component, created when its first code lands. Only `chat` has code
 - `core/sharedkernel`: the base error types every component's domain extends
-- `platform`: settings, clock, database, migrations, the command/query bus and its use-case log, the LLM client
+- `platform`: reusable technical capabilities (`bus/`, `time/`, `llm/`), with contracts at depth-1 and concrete provider implementations in sub-packages
+- `startup`: process boot wiring (env settings, DB pool, retry, migrations), used only by `Main.kt` and test bootstrap
 - `webapi`: Javalin app and routes
 - Migrations: `src/main/resources/db/migration`
 - Gherkin specs: `docs/specs`
-- Generated jOOQ classes: `src/generated/jooq` (`hireline.platform.jooq`). Committed, so the build needs no database. CI regenerates them and fails if they differ. Never edited by hand
+- Generated jOOQ classes: `src/generated/jooq` (`hireline.infrastructure.jooq.generated`). Committed, so the build needs no database. CI regenerates them and fails if they differ. Never edited by hand
 
 ## Commands
 - Build: `./gradlew build`

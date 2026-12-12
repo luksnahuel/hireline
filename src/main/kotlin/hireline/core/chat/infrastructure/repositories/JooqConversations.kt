@@ -3,7 +3,7 @@ package hireline.core.chat.infrastructure.repositories
 import hireline.core.chat.domain.conversations.Conversation
 import hireline.core.chat.domain.conversations.ConversationId
 import hireline.core.chat.domain.conversations.Conversations
-import hireline.platform.jooq.Tables.CONVERSATIONS
+import hireline.infrastructure.jooq.generated.Tables.CONVERSATIONS
 import java.time.ZoneOffset
 import org.jooq.DSLContext
 

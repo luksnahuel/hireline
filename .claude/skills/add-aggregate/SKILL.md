@@ -40,7 +40,7 @@ Before writing code, check `docs/architecture.md`, `docs/conventions.md`, `docs/
   - Convert `Instant` ↔ `OffsetDateTime` in UTC (`atOffset(ZoneOffset.UTC)` / `toInstant()`).
   - Map enums with an exhaustive `when` in both directions; throw `IllegalStateException` on an unknown database value.
   - Catch `DataAccessException` on Postgres foreign-key violation (`23503`) matching the exact FK constraint name on `PSQLException`, and throw the referenced `<Aggregate>NotFoundError`.
-  - Keep private mapping helpers and SQL constants at the bottom of the file.
+  - Keep private mapping helpers inside the repository class body (stepdown order) and SQL constants in its `companion object`.
 - Skeleton: [examples/JooqNotes.kt](examples/JooqNotes.kt).
 
 ## Migrations and jOOQ

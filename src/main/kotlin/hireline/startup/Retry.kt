@@ -1,4 +1,4 @@
-package hireline.platform
+package hireline.startup
 
 import java.sql.SQLException
 import java.util.Locale
@@ -54,4 +54,4 @@ private fun formatSeconds(duration: Duration): String =
     "%.1f".format(Locale.ROOT, duration.toDouble(DurationUnit.SECONDS))
 
 private const val POSTGRES_UNABLE_TO_CONNECT = "08001"
-private val log = LoggerFactory.getLogger("hireline.platform.Retry")
+private val log = LoggerFactory.getLogger("hireline.startup.Retry")

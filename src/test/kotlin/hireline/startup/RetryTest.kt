@@ -1,4 +1,4 @@
-package hireline.platform
+package hireline.startup
 
 import java.sql.SQLException
 import kotlin.time.Duration.Companion.milliseconds

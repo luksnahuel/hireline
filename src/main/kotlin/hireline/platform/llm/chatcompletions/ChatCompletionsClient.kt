@@ -1,6 +1,5 @@
 package hireline.platform.llm.chatcompletions
 
-import hireline.platform.LlmSettings
 import hireline.platform.llm.ChatClient
 import hireline.platform.llm.ChatMessage
 import hireline.platform.llm.LlmProviderError

@@ -77,7 +77,7 @@ jooq {
                     }
                     generate { isRoutines = false }
                     target {
-                        packageName = "hireline.platform.jooq"
+                        packageName = "hireline.infrastructure.jooq.generated"
                         directory = "src/generated/jooq"
                     }
                 }

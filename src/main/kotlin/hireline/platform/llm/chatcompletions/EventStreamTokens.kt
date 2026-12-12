@@ -31,13 +31,15 @@ internal class EventStreamTokens(private val body: InputStream) : TokenStream {
     }
 
     override fun close() = body.close()
+
+    private fun dataOf(line: String): String? =
+        if (line.startsWith("data:")) line.removePrefix("data:").removePrefix(" ") else null
+
+    private fun contentOf(data: String): String? =
+        json.decodeFromString<ChatCompletionChunk>(data).content()
+
+    companion object {
+        private const val END_OF_STREAM = "[DONE]"
+        private val json = Json { ignoreUnknownKeys = true }
+    }
 }
-
-private fun dataOf(line: String): String? =
-    if (line.startsWith("data:")) line.removePrefix("data:").removePrefix(" ") else null
-
-private fun contentOf(data: String): String? =
-    json.decodeFromString<ChatCompletionChunk>(data).content()
-
-private const val END_OF_STREAM = "[DONE]"
-private val json = Json { ignoreUnknownKeys = true }

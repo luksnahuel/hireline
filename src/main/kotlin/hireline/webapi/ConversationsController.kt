@@ -2,8 +2,8 @@ package hireline.webapi
 
 import hireline.core.chat.app.conversations.GetConversation
 import hireline.core.chat.app.conversations.StartConversation
-import hireline.core.chat.app.messages.AnswerStream
 import hireline.core.chat.app.messages.SendMessage
+import hireline.core.chat.app.messages.models.AnswerStream
 import hireline.platform.bus.Bus
 import hireline.webapi.models.DoneEvent
 import hireline.webapi.models.SendMessageRequest
@@ -60,6 +60,8 @@ class ConversationsController(private val bus: Bus) {
             }
         }
     }
-}
 
-private const val EVENT_STREAM = "text/event-stream"
+    companion object {
+        private const val EVENT_STREAM = "text/event-stream"
+    }
+}

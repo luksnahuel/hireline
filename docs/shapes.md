@@ -19,9 +19,9 @@ Cross-cutting shapes used across the codebase. When a change can't follow them, 
 
 ## Files and layout
 - One main type per file, named after it. Nest a type only when it belongs exclusively to the parent (`Handler`, `Snapshot`).
-- Inside a component: `domain/<area>/`, `app/<area>/` (DTOs in `app/<area>/models/`), `infrastructure/{repositories,queries,<port>}/`.
+- Inside a component: `domain/<area>/`, `app/<area>/` (command/query return models — DTOs and stream wrappers like `AnswerStream` — in `app/<area>/models/`), `infrastructure/{repositories,queries,<port>}/`.
 - In `webapi/`: controllers at the root; wire request and event models in `webapi/models/`.
-- **Stepdown rule:** public API at the top; private constants and helper functions at the bottom. Inside a class, `private val log` lives at the bottom of the class body; in a top-level file with no class, at the bottom of the file.
+- **Stepdown rule:** public API at the top; private helpers and constants at the bottom. Inside a class, private helper methods live at the bottom of the class body (stepdown order), `private val log` lives at the bottom of the class body, and class-owned constants live in the class's `companion object` at the bottom — never as top-level `private` declarations outside the class. Top-level `private` helpers, constants, and loggers are only for files with no class (such as `Main.kt`, `WebApp.kt`, or `Retry.kt`).
 
 ## Time
 - Read time through static `Clock.now()` (`platform/time/Clock.kt`), which returns `Instant`.
@@ -29,7 +29,8 @@ Cross-cutting shapes used across the codebase. When a change can't follow them, 
 - The domain sets `createdAt`; a column default is never the source of truth.
 
 ## Settings
-- One `*Settings` class per capability in `platform/`, each with `companion object { fun fromEnv(env) }`, coordinated by `Settings.fromEnv()`.
+- Env-var loading lives in `startup/` (`Settings.fromEnv()` and process-boot settings like `DatabaseSettings`, `HttpSettings`).
+- Capability config objects (such as `LlmSettings`) stay as plain value classes in their capability sub-package under `platform/`, with no dependency on `startup/`.
 - Write a custom `toString()` that redacts secrets (keys, passwords, credentials).
 
 ## Logging and `toString()`

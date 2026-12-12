@@ -6,8 +6,8 @@ import hireline.core.chat.domain.messages.Message
 import hireline.core.chat.domain.messages.MessageId
 import hireline.core.chat.domain.messages.Messages
 import hireline.core.chat.domain.messages.Roles
-import hireline.platform.jooq.Tables.MESSAGES
-import hireline.platform.jooq.tables.records.MessagesRecord
+import hireline.infrastructure.jooq.generated.Tables.MESSAGES
+import hireline.infrastructure.jooq.generated.tables.records.MessagesRecord
 import java.time.ZoneOffset
 import org.jooq.DSLContext
 import org.jooq.exception.DataAccessException
@@ -39,37 +39,39 @@ class JooqMessages(private val database: DSLContext) : Messages {
             .where(MESSAGES.CONVERSATION_ID.eq(conversationId.value))
             .orderBy(MESSAGES.SEQUENCE)
             .fetch(::messageOf)
-}
 
-private fun DataAccessException.isMissingConversation(): Boolean {
-    if (sqlState() != POSTGRES_FOREIGN_KEY_VIOLATION) return false
-    val pgError = getCause(PSQLException::class.java) ?: return false
-    return pgError.serverErrorMessage?.constraint == CONVERSATION_FK_CONSTRAINT
-}
-
-private fun messageOf(record: MessagesRecord) =
-    Message.from(
-        Message.Snapshot(
-            MessageId(record.id),
-            ConversationId(record.conversationId),
-            roleOf(record.role),
-            record.text,
-            record.createdAt.toInstant(),
-        ),
-    )
-
-private fun columnValueOf(role: Roles) =
-    when (role) {
-        Roles.User -> "user"
-        Roles.Assistant -> "assistant"
+    private fun DataAccessException.isMissingConversation(): Boolean {
+        if (sqlState() != POSTGRES_FOREIGN_KEY_VIOLATION) return false
+        val pgError = getCause(PSQLException::class.java) ?: return false
+        return pgError.serverErrorMessage?.constraint == CONVERSATION_FK_CONSTRAINT
     }
 
-private fun roleOf(columnValue: String) =
-    when (columnValue) {
-        "user" -> Roles.User
-        "assistant" -> Roles.Assistant
-        else -> throw IllegalStateException("messages.role holds an unknown role: $columnValue")
-    }
+    private fun messageOf(record: MessagesRecord) =
+        Message.from(
+            Message.Snapshot(
+                MessageId(record.id),
+                ConversationId(record.conversationId),
+                roleOf(record.role),
+                record.text,
+                record.createdAt.toInstant(),
+            ),
+        )
 
-private const val POSTGRES_FOREIGN_KEY_VIOLATION = "23503"
-private const val CONVERSATION_FK_CONSTRAINT = "messages_conversation_id_fkey"
+    private fun columnValueOf(role: Roles) =
+        when (role) {
+            Roles.User -> "user"
+            Roles.Assistant -> "assistant"
+        }
+
+    private fun roleOf(columnValue: String) =
+        when (columnValue) {
+            "user" -> Roles.User
+            "assistant" -> Roles.Assistant
+            else -> throw IllegalStateException("messages.role holds an unknown role: $columnValue")
+        }
+
+    companion object {
+        private const val POSTGRES_FOREIGN_KEY_VIOLATION = "23503"
+        private const val CONVERSATION_FK_CONSTRAINT = "messages_conversation_id_fkey"
+    }
+}

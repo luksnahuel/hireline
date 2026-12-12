@@ -5,9 +5,9 @@ import hireline.core.chat.app.conversations.models.ConversationDto
 import hireline.core.chat.app.conversations.models.MessageDto
 import hireline.core.chat.domain.conversations.ConversationId
 import hireline.core.chat.domain.conversations.ConversationNotFoundError
+import hireline.infrastructure.jooq.generated.Tables.CONVERSATIONS
+import hireline.infrastructure.jooq.generated.Tables.MESSAGES
 import hireline.platform.bus.QueryHandler
-import hireline.platform.jooq.Tables.CONVERSATIONS
-import hireline.platform.jooq.Tables.MESSAGES
 import java.util.UUID
 import org.jooq.DSLContext
 import org.jooq.Field
@@ -26,17 +26,17 @@ class GetConversationHandler(private val database: DSLContext) :
                 ConversationDto(conversationId.toString(), messages)
             } ?: throw ConversationNotFoundError(id)
     }
-}
 
-private fun messagesOf(conversationId: Field<UUID>): Field<List<MessageDto>> =
-    multiset(
-            select(MESSAGES.ID, MESSAGES.ROLE, MESSAGES.TEXT, MESSAGES.CREATED_AT)
-                .from(MESSAGES)
-                .where(MESSAGES.CONVERSATION_ID.eq(conversationId))
-                .orderBy(MESSAGES.SEQUENCE),
-        )
-        .convertFrom { records ->
-            records.map { (id, role, text, createdAt) ->
-                MessageDto(id.toString(), role, text, createdAt.toInstant().toString())
+    private fun messagesOf(conversationId: Field<UUID>): Field<List<MessageDto>> =
+        multiset(
+                select(MESSAGES.ID, MESSAGES.ROLE, MESSAGES.TEXT, MESSAGES.CREATED_AT)
+                    .from(MESSAGES)
+                    .where(MESSAGES.CONVERSATION_ID.eq(conversationId))
+                    .orderBy(MESSAGES.SEQUENCE),
+            )
+            .convertFrom { records ->
+                records.map { (id, role, text, createdAt) ->
+                    MessageDto(id.toString(), role, text, createdAt.toInstant().toString())
+                }
             }
-        }
+}

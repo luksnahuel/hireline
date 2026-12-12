@@ -1,9 +1,9 @@
 package hireline
 
-import hireline.platform.DatabaseSettings
-import hireline.platform.HttpSettings
-import hireline.platform.LlmSettings
-import hireline.platform.Settings
+import hireline.platform.llm.chatcompletions.LlmSettings
+import hireline.startup.DatabaseSettings
+import hireline.startup.HttpSettings
+import hireline.startup.Settings
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest

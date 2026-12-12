@@ -16,11 +16,13 @@ abstract class Id(val value: UUID) {
     final override fun hashCode() = value.hashCode()
 
     final override fun toString() = value.toString()
-}
 
-private fun parseUuid(raw: String): UUID =
-    try {
-        UuidCreator.fromString(raw)
-    } catch (e: InvalidUuidException) {
-        throw InvalidIdError(raw, e)
+    companion object {
+        private fun parseUuid(raw: String): UUID =
+            try {
+                UuidCreator.fromString(raw)
+            } catch (e: InvalidUuidException) {
+                throw InvalidIdError(raw, e)
+            }
     }
+}

@@ -1,4 +1,4 @@
-package hireline.platform
+package hireline.startup
 
 import javax.sql.DataSource
 import org.flywaydb.core.Flyway

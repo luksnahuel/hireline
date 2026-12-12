@@ -28,6 +28,8 @@ class HealthController(private val dataSource: DataSource) {
     }
 
     private val log = LoggerFactory.getLogger(HealthController::class.java)
-}
 
-private const val QUERY_TIMEOUT_SECONDS = 3
+    companion object {
+        private const val QUERY_TIMEOUT_SECONDS = 3
+    }
+}

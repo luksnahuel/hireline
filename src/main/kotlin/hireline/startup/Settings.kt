@@ -1,5 +1,6 @@
-package hireline.platform
+package hireline.startup
 
+import hireline.platform.llm.chatcompletions.LlmSettings
 import io.github.cdimascio.dotenv.Dotenv
 import java.time.Duration
 
@@ -11,8 +12,30 @@ class Settings(val database: DatabaseSettings, val http: HttpSettings, val llm: 
             Settings(
                 DatabaseSettings.fromEnv(env),
                 HttpSettings.fromEnv(env),
-                LlmSettings.fromEnv(env),
+                llmSettingsFromEnv(env),
             )
+
+        private fun llmSettingsFromEnv(env: Map<String, String>): LlmSettings {
+            env.requirePresent("LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL")
+            return LlmSettings(
+                baseUrl = env.getValue("LLM_BASE_URL"),
+                apiKey = env.getValue("LLM_API_KEY"),
+                model = env.getValue("LLM_MODEL"),
+                connectTimeout =
+                    env.secondsOr(
+                        "LLM_CONNECT_TIMEOUT_SECONDS",
+                        LlmSettings.DEFAULT_CONNECT_TIMEOUT,
+                    ),
+                firstByteTimeout =
+                    env.secondsOr(
+                        "LLM_FIRST_BYTE_TIMEOUT_SECONDS",
+                        LlmSettings.DEFAULT_FIRST_BYTE_TIMEOUT,
+                    ),
+            )
+        }
+
+        private fun loadEnv(): Map<String, String> =
+            Dotenv.configure().ignoreIfMissing().load().entries().associate { it.key to it.value }
     }
 }
 
@@ -28,6 +51,3 @@ internal fun Map<String, String>.intOr(name: String, default: Int): Int {
 
 internal fun Map<String, String>.secondsOr(name: String, default: Duration): Duration =
     Duration.ofSeconds(intOr(name, default.toSeconds().toInt()).toLong())
-
-private fun loadEnv(): Map<String, String> =
-    Dotenv.configure().ignoreIfMissing().load().entries().associate { it.key to it.value }

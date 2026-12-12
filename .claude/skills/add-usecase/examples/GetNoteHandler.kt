@@ -4,8 +4,8 @@ import com.example.core.notes.app.notes.GetNote
 import com.example.core.notes.app.notes.models.NoteDto
 import com.example.core.notes.domain.notes.NoteId
 import com.example.core.notes.domain.notes.NoteNotFoundError
+import com.example.infrastructure.jooq.generated.Tables.NOTES
 import com.example.platform.bus.QueryHandler
-import com.example.platform.jooq.Tables.NOTES
 import org.jooq.DSLContext
 
 class GetNoteHandler(private val database: DSLContext) : QueryHandler<GetNote, NoteDto> {

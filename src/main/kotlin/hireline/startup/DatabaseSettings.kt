@@ -1,4 +1,4 @@
-package hireline.platform
+package hireline.startup
 
 class DatabaseSettings(
     val url: String,

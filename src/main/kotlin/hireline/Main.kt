@@ -3,17 +3,16 @@ package hireline
 import hireline.core.chat.app.conversations.GetConversation
 import hireline.core.chat.app.conversations.StartConversation
 import hireline.core.chat.app.messages.SendMessage
-import hireline.core.chat.infrastructure.llm.ChatClientLanguageModel
 import hireline.core.chat.infrastructure.queries.GetConversationHandler
 import hireline.core.chat.infrastructure.repositories.JooqConversations
 import hireline.core.chat.infrastructure.repositories.JooqMessages
-import hireline.platform.Settings
 import hireline.platform.bus.Bus
-import hireline.platform.createDataSource
-import hireline.platform.createDslContext
 import hireline.platform.llm.chatcompletions.ChatCompletionsClient
-import hireline.platform.runMigrations
-import hireline.platform.waitForDatabase
+import hireline.startup.Settings
+import hireline.startup.createDataSource
+import hireline.startup.createDslContext
+import hireline.startup.runMigrations
+import hireline.startup.waitForDatabase
 import hireline.webapi.createWebApp
 import io.javalin.Javalin
 import kotlin.system.exitProcess
@@ -38,11 +37,10 @@ fun start(settings: Settings): Javalin {
     val conversations = JooqConversations(database)
     val messages = JooqMessages(database)
     val chatClient = ChatCompletionsClient(settings.llm)
-    val llm = ChatClientLanguageModel(chatClient)
 
     val bus = Bus()
     bus.register(StartConversation::class, StartConversation.Handler(conversations))
-    bus.register(SendMessage::class, SendMessage.Handler(messages, llm))
+    bus.register(SendMessage::class, SendMessage.Handler(messages, chatClient))
     bus.register(GetConversation::class, GetConversationHandler(database))
 
     return createWebApp(

@@ -1,4 +1,4 @@
-package hireline.platform
+package hireline.startup
 
 data class HttpSettings(val port: Int = DEFAULT_PORT) {
     companion object {

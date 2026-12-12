@@ -1,10 +1,10 @@
 package hireline
 
-import hireline.platform.DatabaseSettings
-import hireline.platform.HttpSettings
-import hireline.platform.LlmSettings
-import hireline.platform.Settings
+import hireline.platform.llm.chatcompletions.LlmSettings
 import hireline.platform.time.Clock
+import hireline.startup.DatabaseSettings
+import hireline.startup.HttpSettings
+import hireline.startup.Settings
 import java.time.Instant
 import org.junit.jupiter.api.extension.ExtensionContext
 import org.junit.jupiter.api.extension.ParameterContext

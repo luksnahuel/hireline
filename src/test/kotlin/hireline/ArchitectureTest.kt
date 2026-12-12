@@ -9,11 +9,7 @@ import com.tngtech.archunit.lang.ConditionEvents
 import com.tngtech.archunit.lang.SimpleConditionEvent
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
 import hireline.core.sharedkernel.DomainError
-import hireline.platform.bus.Command
-import hireline.platform.bus.CommandHandler
-import hireline.platform.bus.CreatedDto
-import hireline.platform.bus.Query
-import hireline.platform.bus.QueryHandler
+import hireline.platform.bus.Bus
 import hireline.platform.time.Clock
 import org.junit.jupiter.api.Test
 
@@ -37,17 +33,17 @@ class ArchitectureTest {
     }
 
     @Test
-    fun `an app layer depends only on its own component's domain and app, the bus contracts, serialization and the language`() {
+    fun `an app layer depends only on its own component's domain and app, platform capability contracts, serialization and the language`() {
         classes()
             .that()
             .resideInAPackage("hireline.core.*.app..")
             .should(
                 dependOnlyOn(
-                    "its own component's domain and app, the bus contracts, serialization and the language",
+                    "its own component's domain and app, platform capability contracts, serialization and the language",
                 ) { origin, target ->
                     target.isIn("hireline.core.${origin.component}.domain..") ||
                         target.isIn("hireline.core.${origin.component}.app..") ||
-                        BUS_CONTRACTS.any { target.isEquivalentTo(it) } ||
+                        (target.isIn("hireline.platform.*") && !target.isEquivalentTo(BUS)) ||
                         target.isIn("kotlinx.serialization..") ||
                         target.isLanguage()
                 },
@@ -62,11 +58,12 @@ class ArchitectureTest {
             .resideInAPackage("hireline.core.*.infrastructure..")
             .should(
                 dependOnlyOn(
-                    "its own component, another component's app, the shared kernel, platform and libraries",
+                    "its own component, another component's app, the shared kernel, generated jOOQ, platform and libraries",
                 ) { origin, target ->
                     target.isIn("hireline.core.${origin.component}..") ||
                         target.isIn("hireline.core.*.app..") ||
                         target.isIn(SHARED_KERNEL) ||
+                        target.isIn(GENERATED_JOOQ) ||
                         target.isIn("hireline.platform..") ||
                         !target.isIn("hireline..")
                 },
@@ -110,7 +107,7 @@ class ArchitectureTest {
     }
 
     @Test
-    fun `platform depends on no component and no driving adapter`() {
+    fun `platform depends only on itself and libraries`() {
         classes()
             .that()
             .resideInAPackage("hireline.platform..")
@@ -122,20 +119,26 @@ class ArchitectureTest {
             .check(hireline)
     }
 
+    @Test
+    fun `startup depends only on itself, platform and libraries`() {
+        classes()
+            .that()
+            .resideInAPackage("hireline.startup..")
+            .should(
+                dependOnlyOn("itself, platform and libraries") { _, target ->
+                    target.isIn("hireline.startup..") ||
+                        target.isIn("hireline.platform..") ||
+                        !target.isIn("hireline..")
+                },
+            )
+            .check(hireline)
+    }
+
     companion object {
         private const val SHARED_KERNEL = "hireline.core.sharedkernel.."
+        private const val GENERATED_JOOQ = "hireline.infrastructure.jooq.generated.."
         private val CLOCK = Clock::class.java
-        private val BUS_CONTRACTS =
-            listOf(
-                    Command::class,
-                    Query::class,
-                    CommandHandler::class,
-                    QueryHandler::class,
-                    CreatedDto::class,
-                )
-                .map {
-                    it.java
-                }
+        private val BUS = Bus::class.java
         private val LANGUAGE =
             listOf(
                 "java.lang..",
