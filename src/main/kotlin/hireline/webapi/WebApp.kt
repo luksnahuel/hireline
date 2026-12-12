@@ -2,6 +2,7 @@ package hireline.webapi
 
 import hireline.core.sharedkernel.DomainError
 import hireline.platform.bus.Bus
+import hireline.platform.llm.LlmError
 import io.javalin.Javalin
 import io.javalin.http.HttpStatus
 import javax.sql.DataSource
@@ -15,6 +16,10 @@ fun createWebApp(dataSource: DataSource, bus: Bus, onStopped: () -> Unit): Javal
         ConversationsController(bus).registerRoutes(config.routes)
         config.routes.exception(DomainError::class.java) { error, ctx ->
             respondWithError(ctx, statusOf(error), error)
+        }
+        config.routes.exception(LlmError::class.java) { error, ctx ->
+            log.warn("LLM error on {} {}: {}", ctx.method(), ctx.path(), error.javaClass.simpleName)
+            ctx.status(statusOf(error)).json(errorResponseOf(error))
         }
         config.routes.exception(InvalidBodyError::class.java) { error, ctx ->
             respondWithError(ctx, HttpStatus.BAD_REQUEST, error)

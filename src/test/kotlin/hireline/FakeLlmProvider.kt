@@ -3,8 +3,12 @@ package hireline
 import io.javalin.Javalin
 import io.javalin.http.Context
 import io.javalin.http.HttpStatus
+import java.io.IOException
+import java.time.Duration
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -14,8 +18,9 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 class FakeLlmProvider {
-    private val answers = ConcurrentLinkedQueue<List<String>>()
+    private val responses = ConcurrentLinkedQueue<(Context) -> Unit>()
     private val requests = CopyOnWriteArrayList<ProviderRequest>()
+    private val activeLatches = CopyOnWriteArrayList<CountDownLatch>()
     private val server = Javalin.create { config ->
         config.routes.post("/v1/chat/completions") { ctx -> complete(ctx) }
     }
@@ -34,15 +39,74 @@ class FakeLlmProvider {
     }
 
     fun stop() {
+        releaseAllPending()
         server.stop()
     }
 
     fun willAnswer(vararg tokens: String) {
-        answers += tokens.toList()
+        val tokenList = tokens.toList()
+        responses += { ctx ->
+            val events =
+                listOf(openingChunk()) + tokenList.map(::contentChunk) + closingChunk() + "[DONE]"
+            streamEvents(ctx, events)
+        }
+    }
+
+    fun willAnswerEmpty() {
+        responses += { ctx ->
+            val events = listOf(openingChunk(), closingChunk(), "[DONE]")
+            streamEvents(ctx, events)
+        }
+    }
+
+    fun willDropStreamAfter(vararg tokens: String) {
+        val tokenList = tokens.toList()
+        responses += { ctx ->
+            val events = listOf(openingChunk()) + tokenList.map(::contentChunk)
+            streamEvents(ctx, events)
+        }
+    }
+
+    fun willFailWith(status: Int, body: String = "") {
+        responses += { ctx ->
+            ctx.status(status).contentType("application/json").result(body)
+        }
+    }
+
+    fun willTimeOut(delay: Duration = Duration.ofSeconds(2)) {
+        val cancel = CountDownLatch(1)
+        activeLatches += cancel
+        responses += { ctx ->
+            cancel.await(delay.toMillis(), TimeUnit.MILLISECONDS)
+            ctx.status(HttpStatus.GATEWAY_TIMEOUT)
+        }
+    }
+
+    fun willStreamThenPause(firstToken: String): PausableStream {
+        val stream = PausableStream()
+        activeLatches += stream.releaseLatch
+        responses += { ctx ->
+            ctx.contentType("text/event-stream")
+            val body = ctx.res().outputStream
+            try {
+                writeEvent(body, openingChunk())
+                writeEvent(body, contentChunk(firstToken))
+                while (!stream.releaseLatch.await(20, TimeUnit.MILLISECONDS)) {
+                    body.write(":\n\n".toByteArray())
+                    body.flush()
+                }
+                writeEvent(body, closingChunk())
+                writeEvent(body, "[DONE]")
+            } catch (_: IOException) {
+                stream.markAborted()
+            }
+        }
+        return stream
     }
 
     fun forgetEverything() {
-        answers.clear()
+        releaseAllPending()
+        responses.clear()
         requests.clear()
     }
 
@@ -52,14 +116,28 @@ class FakeLlmProvider {
             return
         }
         requests += json.decodeFromString(ProviderRequest.serializer(), ctx.body())
-        val tokens = answers.poll() ?: throw IllegalStateException("No answer queued")
-        val events = listOf(openingChunk()) + tokens.map(::contentChunk) + closingChunk() + "[DONE]"
+        val respond = responses.poll() ?: throw IllegalStateException("No answer queued")
+        respond(ctx)
+    }
+
+    private fun streamEvents(ctx: Context, events: List<String>) {
         ctx.contentType("text/event-stream")
         val body = ctx.res().outputStream
         for (event in events) {
-            body.write("data: $event\n\n".toByteArray())
-            body.flush()
+            writeEvent(body, event)
         }
+    }
+
+    private fun writeEvent(body: java.io.OutputStream, data: String) {
+        body.write("data: $data\n\n".toByteArray())
+        body.flush()
+    }
+
+    private fun releaseAllPending() {
+        for (latch in activeLatches) {
+            latch.countDown()
+        }
+        activeLatches.clear()
     }
 
     private fun openingChunk() =
@@ -91,6 +169,18 @@ class FakeLlmProvider {
             }
         }
         return chunk.toString()
+    }
+
+    class PausableStream {
+        internal val releaseLatch = CountDownLatch(1)
+        private val abortedLatch = CountDownLatch(1)
+
+        fun awaitAbort(timeout: Duration = Duration.ofSeconds(5)): Boolean =
+            abortedLatch.await(timeout.toMillis(), TimeUnit.MILLISECONDS)
+
+        fun release() = releaseLatch.countDown()
+
+        internal fun markAborted() = abortedLatch.countDown()
     }
 
     companion object {

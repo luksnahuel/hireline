@@ -87,19 +87,21 @@ class ArchitectureTest {
     }
 
     @Test
-    fun `a driving adapter reaches the core only through the bus, app contracts and shared kernel errors`() {
+    fun `a driving adapter reaches the core only through the bus, app contracts, shared kernel errors and platform errors`() {
         classes()
             .that()
             .resideInAPackage("hireline.webapi..")
             .should(
                 dependOnlyOn(
-                    "itself, the bus, app contracts, shared kernel errors and libraries",
+                    "itself, the bus, app contracts, shared kernel errors, depth-1 platform errors and libraries",
                 ) { _, target ->
                     target.isIn("hireline.webapi..") ||
                         target.isIn("hireline.platform.bus..") ||
                         target.isIn("hireline.core.*.app..") ||
-                        target.isIn(SHARED_KERNEL) &&
-                            target.isAssignableTo(DomainError::class.java) ||
+                        (target.isIn(SHARED_KERNEL) &&
+                            target.isAssignableTo(DomainError::class.java)) ||
+                        (target.isIn("hireline.platform.*") &&
+                            target.isAssignableTo(Throwable::class.java)) ||
                         !target.isIn("hireline..")
                 },
             )

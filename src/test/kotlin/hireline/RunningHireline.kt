@@ -5,6 +5,7 @@ import hireline.platform.time.Clock
 import hireline.startup.DatabaseSettings
 import hireline.startup.HttpSettings
 import hireline.startup.Settings
+import java.time.Duration
 import java.time.Instant
 import org.junit.jupiter.api.extension.ExtensionContext
 import org.junit.jupiter.api.extension.ParameterContext
@@ -18,7 +19,13 @@ class RunningHireline private constructor() : AutoCloseable {
             Settings(
                 DatabaseSettings(postgres.jdbcUrl, postgres.username, postgres.password),
                 HttpSettings(port = 0),
-                LlmSettings(provider.baseUrl, FakeLlmProvider.API_KEY, "fake-model"),
+                LlmSettings(
+                    baseUrl = provider.baseUrl,
+                    apiKey = FakeLlmProvider.API_KEY,
+                    model = "fake-model",
+                    firstByteTimeout = Duration.ofMillis(500),
+                    retryWaits = listOf(Duration.ZERO, Duration.ZERO),
+                ),
             ),
         )
     val api = HirelineApi("http://localhost:${app.port()}")

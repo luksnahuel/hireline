@@ -2,6 +2,7 @@ package hireline
 
 import hireline.core.chat.app.conversations.GetConversation
 import hireline.core.chat.app.conversations.StartConversation
+import hireline.core.chat.app.messages.Regenerate
 import hireline.core.chat.app.messages.SendMessage
 import hireline.core.chat.infrastructure.queries.GetConversationHandler
 import hireline.core.chat.infrastructure.repositories.JooqConversations
@@ -41,6 +42,7 @@ fun start(settings: Settings): Javalin {
     val bus = Bus()
     bus.register(StartConversation::class, StartConversation.Handler(conversations))
     bus.register(SendMessage::class, SendMessage.Handler(messages, chatClient))
+    bus.register(Regenerate::class, Regenerate.Handler(conversations, messages, chatClient))
     bus.register(GetConversation::class, GetConversationHandler(database))
 
     return createWebApp(

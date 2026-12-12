@@ -2,18 +2,19 @@ package hireline.platform.llm.chatcompletions
 
 import hireline.platform.llm.LlmIncompleteAnswerError
 import hireline.platform.llm.TokenStream
+import java.io.IOException
 import java.io.InputStream
 import kotlinx.serialization.json.Json
 
 internal class EventStreamTokens(private val body: InputStream) : TokenStream {
-    private val lines = body.bufferedReader().lineSequence().iterator()
+    private val reader = body.bufferedReader()
     private var hasContent = false
     private var ended = false
 
     override fun nextToken(): String? {
         while (!ended) {
-            if (!lines.hasNext()) throw LlmIncompleteAnswerError()
-            val data = dataOf(lines.next()) ?: continue
+            val line = readNextLine() ?: throw LlmIncompleteAnswerError()
+            val data = dataOf(line) ?: continue
             if (data == END_OF_STREAM) {
                 ended = true
                 if (!hasContent) {
@@ -31,6 +32,13 @@ internal class EventStreamTokens(private val body: InputStream) : TokenStream {
     }
 
     override fun close() = body.close()
+
+    private fun readNextLine(): String? =
+        try {
+            reader.readLine()
+        } catch (e: IOException) {
+            throw LlmIncompleteAnswerError("The LLM provider's stream was interrupted", e)
+        }
 
     private fun dataOf(line: String): String? =
         if (line.startsWith("data:")) line.removePrefix("data:").removePrefix(" ") else null

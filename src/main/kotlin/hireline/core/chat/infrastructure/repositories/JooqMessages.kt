@@ -15,10 +15,33 @@ import org.postgresql.util.PSQLException
 
 class JooqMessages(private val database: DSLContext) : Messages {
     override fun add(message: Message) {
+        insert(database, message)
+    }
+
+    override fun replace(previousId: MessageId, replacement: Message) {
+        database.transaction { configuration ->
+            val tx = configuration.dsl()
+            tx.deleteFrom(MESSAGES)
+                .where(
+                    MESSAGES.ID.eq(previousId.value)
+                        .and(MESSAGES.CONVERSATION_ID.eq(replacement.conversationId.value)),
+                )
+                .execute()
+            insert(tx, replacement)
+        }
+    }
+
+    override fun historyOf(conversationId: ConversationId): List<Message> =
+        database
+            .selectFrom(MESSAGES)
+            .where(MESSAGES.CONVERSATION_ID.eq(conversationId.value))
+            .orderBy(MESSAGES.SEQUENCE)
+            .fetch(::messageOf)
+
+    private fun insert(dsl: DSLContext, message: Message) {
         val snapshot = message.snapshot()
         try {
-            database
-                .insertInto(MESSAGES)
+            dsl.insertInto(MESSAGES)
                 .set(MESSAGES.ID, snapshot.id.value)
                 .set(MESSAGES.CONVERSATION_ID, snapshot.conversationId.value)
                 .set(MESSAGES.ROLE, columnValueOf(snapshot.role))
@@ -32,13 +55,6 @@ class JooqMessages(private val database: DSLContext) : Messages {
             throw e
         }
     }
-
-    override fun historyOf(conversationId: ConversationId): List<Message> =
-        database
-            .selectFrom(MESSAGES)
-            .where(MESSAGES.CONVERSATION_ID.eq(conversationId.value))
-            .orderBy(MESSAGES.SEQUENCE)
-            .fetch(::messageOf)
 
     private fun DataAccessException.isMissingConversation(): Boolean {
         if (sqlState() != POSTGRES_FOREIGN_KEY_VIOLATION) return false
