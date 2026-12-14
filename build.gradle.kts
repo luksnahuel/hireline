@@ -111,10 +111,47 @@ tasks.named<JooqGenerate>("generateJooq") {
     doLast { postgres.stop() }
 }
 
+fun Test.configureTestOutput() {
+    testLogging { events("passed", "skipped", "failed") }
+    addTestListener(
+        object : TestListener {
+            override fun beforeSuite(suite: TestDescriptor) {}
+
+            override fun beforeTest(testDescriptor: TestDescriptor) {}
+
+            override fun afterTest(testDescriptor: TestDescriptor, result: TestResult) {}
+
+            override fun afterSuite(suite: TestDescriptor, result: TestResult) {
+                if (suite.parent == null) {
+                    val count = result.testCount
+                    println(
+                        "Results: ${result.resultType} ($count tests, " +
+                            "${result.successfulTestCount} passed, " +
+                            "${result.failedTestCount} failed, " +
+                            "${result.skippedTestCount} skipped)",
+                    )
+                    if (count == 0L) {
+                        throw GradleException("No tests were executed")
+                    }
+                }
+            }
+        },
+    )
+}
+
+tasks.register<Test>("fastTest") {
+    description = "Runs fast tests (excluding slow tests) with no Docker dependency."
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform { excludeTags("slow") }
+    configureTestOutput()
+}
+
 tasks.test {
     useJUnitPlatform()
     systemProperty("pgvectorImage", libs.versions.pgvector.image.get())
-    testLogging { events("passed", "skipped", "failed") }
+    configureTestOutput()
 }
 
 tasks.check {

@@ -1,9 +1,10 @@
-package hireline
+package hireline.testsupport
 
 import io.javalin.Javalin
 import io.javalin.http.Context
 import io.javalin.http.HttpStatus
 import java.io.IOException
+import java.io.OutputStream
 import java.time.Duration
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
@@ -20,6 +21,7 @@ import kotlinx.serialization.json.putJsonArray
 class FakeLlmProvider {
     private val responses = ConcurrentLinkedQueue<(Context) -> Unit>()
     private val requests = CopyOnWriteArrayList<ProviderRequest>()
+    private val authorizationHeaders = CopyOnWriteArrayList<String?>()
     private val activeLatches = CopyOnWriteArrayList<CountDownLatch>()
     private val server = Javalin.create { config ->
         config.routes.post("/v1/chat/completions") { ctx -> complete(ctx) }
@@ -31,8 +33,11 @@ class FakeLlmProvider {
     val lastRequest: ProviderRequest
         get() = requests.last()
 
-    val requestCount: Int
-        get() = requests.size
+    val lastAuthorizationHeader: String?
+        get() = authorizationHeaders.last()
+
+    val recordedRequests: List<ProviderRequest>
+        get() = requests.toList()
 
     fun start() {
         server.start(0)
@@ -108,10 +113,13 @@ class FakeLlmProvider {
         releaseAllPending()
         responses.clear()
         requests.clear()
+        authorizationHeaders.clear()
     }
 
     private fun complete(ctx: Context) {
-        if (ctx.header("Authorization") != "Bearer $API_KEY") {
+        val auth = ctx.header("Authorization")
+        authorizationHeaders += auth
+        if (auth != "Bearer $API_KEY") {
             ctx.status(HttpStatus.UNAUTHORIZED)
             return
         }
@@ -128,7 +136,7 @@ class FakeLlmProvider {
         }
     }
 
-    private fun writeEvent(body: java.io.OutputStream, data: String) {
+    private fun writeEvent(body: OutputStream, data: String) {
         body.write("data: $data\n\n".toByteArray())
         body.flush()
     }
@@ -183,14 +191,17 @@ class FakeLlmProvider {
         internal fun markAborted() = abortedLatch.countDown()
     }
 
+    @Serializable
+    class ProviderRequest(
+        val model: String,
+        val stream: Boolean,
+        val messages: List<ProviderMessage>,
+    )
+
+    @Serializable data class ProviderMessage(val role: String, val content: String)
+
     companion object {
         const val API_KEY = "test-api-key"
+        private val json = Json { ignoreUnknownKeys = true }
     }
 }
-
-@Serializable
-class ProviderRequest(val model: String, val stream: Boolean, val messages: List<ProviderMessage>)
-
-@Serializable data class ProviderMessage(val role: String, val content: String)
-
-private val json = Json { ignoreUnknownKeys = true }

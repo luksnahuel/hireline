@@ -1,7 +1,10 @@
 package hireline.core.chat.domain.messages
 
 import hireline.core.chat.domain.conversations.ConversationId
+import hireline.platform.time.Clock
+import hireline.testsupport.MessageExamples
 import java.time.Instant
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Named
@@ -13,7 +16,7 @@ import org.junit.jupiter.params.provider.MethodSource
 class MessageTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("blankTexts")
-    fun `a message from the user can't be blank`(text: String) {
+    fun `a message from the user cannot be blank`(text: String) {
         val conversationId = ConversationId()
 
         assertThrows<EmptyMessageError> { Message.fromUser(conversationId, text) }
@@ -21,10 +24,28 @@ class MessageTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("blankTexts")
-    fun `a message from the assistant can't be blank`(text: String) {
+    fun `a message from the assistant cannot be blank`(text: String) {
         val conversationId = ConversationId()
 
         assertThrows<EmptyMessageError> { Message.fromAssistant(conversationId, text) }
+    }
+
+    @Test
+    fun `creating user and assistant messages captures their role, text, and stopped clock`() {
+        val conversationId = ConversationId()
+        val instant = Instant.parse("2026-03-10T09:01:00Z")
+        Clock.stoppedAt(instant)
+
+        val userMessage = Message.fromUser(conversationId, MessageExamples.HIRING_BRIEF)
+        val assistantMessage =
+            Message.fromAssistant(conversationId, MessageExamples.ASSISTANT_CLARIFICATION)
+
+        assertEquals(Roles.User, userMessage.role)
+        assertEquals(MessageExamples.HIRING_BRIEF, userMessage.text)
+        assertEquals(instant, userMessage.createdAt)
+        assertEquals(Roles.Assistant, assistantMessage.role)
+        assertEquals(MessageExamples.ASSISTANT_CLARIFICATION, assistantMessage.text)
+        assertEquals(instant, assistantMessage.createdAt)
     }
 
     @Test
@@ -33,7 +54,13 @@ class MessageTest {
         val conversationId = ConversationId()
         val first =
             Message.from(
-                Message.Snapshot(id, conversationId, Roles.User, "Hi", Instant.EPOCH),
+                Message.Snapshot(
+                    id,
+                    conversationId,
+                    Roles.User,
+                    MessageExamples.HIRING_BRIEF,
+                    Instant.EPOCH,
+                ),
             )
         val sameId =
             Message.from(
@@ -41,18 +68,29 @@ class MessageTest {
                     id,
                     conversationId,
                     Roles.Assistant,
-                    "Different text",
+                    MessageExamples.ASSISTANT_CLARIFICATION,
                     Instant.EPOCH.plusSeconds(1),
                 ),
             )
         val differentId =
             Message.from(
-                Message.Snapshot(MessageId(), conversationId, Roles.User, "Hi", Instant.EPOCH),
+                Message.Snapshot(
+                    MessageId(),
+                    conversationId,
+                    Roles.User,
+                    MessageExamples.HIRING_BRIEF,
+                    Instant.EPOCH,
+                ),
             )
 
         assertEquals(first, sameId)
         assertEquals(first.hashCode(), sameId.hashCode())
         assertNotEquals(first, differentId)
+    }
+
+    @AfterEach
+    fun resetClock() {
+        Clock.live()
     }
 
     companion object {

@@ -1,4 +1,4 @@
-package hireline
+package hireline.testsupport
 
 import java.io.BufferedReader
 import java.io.InputStream
@@ -32,6 +32,9 @@ class HirelineApi(private val baseUrl: String) {
         return Json.decodeFromString(response.body())
     }
 
+    fun readConversationExpectingError(id: String): HttpError =
+        errorOf(request("/conversations/$id").GET())
+
     fun sendMessage(conversationId: String, text: String): Answer {
         val response =
             http.send(
@@ -47,6 +50,9 @@ class HirelineApi(private val baseUrl: String) {
 
     fun sendMessageExpectingError(conversationId: String, text: String): HttpError =
         errorOf(messageRequest(conversationId, jsonOf(text)).acceptingEventStream())
+
+    fun sendMessageBodyExpectingError(conversationId: String, rawBody: String): HttpError =
+        errorOf(messageRequest(conversationId, rawBody).acceptingEventStream())
 
     fun openMessageStream(conversationId: String, text: String): OpenStream =
         openStreamOf(messageRequest(conversationId, jsonOf(text)).acceptingEventStream())
@@ -70,22 +76,8 @@ class HirelineApi(private val baseUrl: String) {
     fun openRegenerateStream(conversationId: String): OpenStream =
         openStreamOf(regenerateRequest(conversationId).acceptingEventStream())
 
-    fun statusOfReading(id: String): Int =
-        http
-            .send(request("/conversations/$id").GET().build(), BodyHandlers.discarding())
-            .statusCode()
-
-    fun statusOfSending(conversationId: String, text: String): Int =
-        statusOfSendingBody(conversationId, jsonOf(text))
-
-    fun statusOfSendingBody(conversationId: String, body: String): Int =
-        statusOf(messageRequest(conversationId, body).acceptingEventStream())
-
     fun statusOfSendingWithoutEventStream(conversationId: String, text: String): Int =
         statusOf(messageRequest(conversationId, jsonOf(text)))
-
-    fun statusOfRegenerating(conversationId: String): Int =
-        statusOf(regenerateRequest(conversationId).acceptingEventStream())
 
     fun statusOfRegeneratingWithoutEventStream(conversationId: String): Int =
         statusOf(regenerateRequest(conversationId))

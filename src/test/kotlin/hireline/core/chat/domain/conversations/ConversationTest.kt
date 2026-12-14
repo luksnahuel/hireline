@@ -10,11 +10,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
 class ConversationTest {
-    @AfterEach
-    fun resetClock() {
-        Clock.live()
-    }
-
     @Test
     fun `conversations are equal when they share the same id`() {
         val id = ConversationId()
@@ -29,7 +24,7 @@ class ConversationTest {
 
     @Test
     fun `starting a conversation uses the stopped clock`() {
-        val instant = Instant.parse("2026-01-15T10:00:00Z")
+        val instant = Instant.parse("2026-03-10T09:00:00Z")
         Clock.stoppedAt(instant)
 
         val conversation = Conversation.start()
@@ -40,5 +35,10 @@ class ConversationTest {
     @Test
     fun `a malformed conversation id is rejected`() {
         assertThrows<InvalidIdError> { ConversationId("not-a-uuid") }
+    }
+
+    @AfterEach
+    fun resetClock() {
+        Clock.live()
     }
 }

@@ -1,21 +1,25 @@
-package hireline
+package hireline.webapi
 
+import hireline.HirelineApp
 import hireline.platform.llm.chatcompletions.LlmSettings
 import hireline.startup.DatabaseSettings
 import hireline.startup.HttpSettings
 import hireline.startup.Settings
+import hireline.testsupport.TestPostgres
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
-class HealthEndToEndTest {
+@Tag("slow")
+class HealthApiTest {
     @Test
     fun `health is 200 while Postgres is up and 503 after it stops`() {
-        val postgres = pgvectorContainer()
+        val postgres = TestPostgres.createContainer()
         postgres.start()
         val app =
             HirelineApp.start(

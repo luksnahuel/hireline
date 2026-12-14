@@ -3,8 +3,11 @@ package hireline.platform.llm.chatcompletions
 import hireline.platform.llm.LlmProviderError
 import hireline.platform.llm.LlmRateLimitedError
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Named
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 
@@ -16,6 +19,7 @@ class ProviderErrorClassifierTest {
 
         val providerError = assertInstanceOf(LlmProviderError::class.java, error)
         assertEquals(429, providerError.status)
+        assertFalse(providerError.isRetryable)
     }
 
     @ParameterizedTest(name = "{0} is classified as a transient LlmRateLimitedError")
@@ -26,6 +30,18 @@ class ProviderErrorClassifierTest {
         val error = classifier.errorFor(429, body)
 
         assertInstanceOf(LlmRateLimitedError::class.java, error)
+        assertTrue(error.isRetryable)
+    }
+
+    @Test
+    fun `non-429 responses classify as LlmProviderError with 5xx retryable and 4xx non-retryable`() {
+        val serverError = classifier.errorFor(503, "unavailable")
+        val clientError = classifier.errorFor(400, "bad request")
+
+        assertInstanceOf(LlmProviderError::class.java, serverError)
+        assertTrue(serverError.isRetryable)
+        assertInstanceOf(LlmProviderError::class.java, clientError)
+        assertFalse(clientError.isRetryable)
     }
 
     private val classifier = ProviderErrorClassifier()
