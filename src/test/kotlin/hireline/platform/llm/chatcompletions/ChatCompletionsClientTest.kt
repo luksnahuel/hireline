@@ -56,6 +56,25 @@ class ChatCompletionsClientTest {
         )
     }
 
+    @ParameterizedTest(name = "baseUrl with {0} streams tokens without double slashes")
+    @MethodSource("trailingSlashSuffixes")
+    fun `normalizes trailing slashes on baseUrl when calling chat completions`(suffix: String) {
+        provider.willAnswer("Better engineering hires, ", "less noise.")
+
+        val tokens =
+            createClient(
+                    baseUrl = "${provider.baseUrl}$suffix",
+                    firstByteTimeout = Duration.ofSeconds(5),
+                )
+                .use { trailingSlashClient ->
+                    trailingSlashClient.stream(singleUserPrompt()).use { stream ->
+                        generateSequence { stream.nextToken() }.toList()
+                    }
+                }
+
+        assertEquals(listOf("Better engineering hires, ", "less noise."), tokens)
+    }
+
     @ParameterizedTest(name = "{0} retries twice and succeeds on third response")
     @MethodSource("transientFailures")
     fun `transient provider failures retry before the first token and succeed`(
@@ -155,10 +174,13 @@ class ChatCompletionsClientTest {
         provider.stop()
     }
 
-    private fun createClient(firstByteTimeout: Duration) =
+    private fun createClient(
+        firstByteTimeout: Duration,
+        baseUrl: String = provider.baseUrl,
+    ) =
         ChatCompletionsClient(
             LlmSettings(
-                baseUrl = provider.baseUrl,
+                baseUrl = baseUrl,
                 apiKey = FakeLlmProvider.API_KEY,
                 model = "hireline-test-model",
                 firstByteTimeout = firstByteTimeout,
@@ -174,6 +196,13 @@ class ChatCompletionsClientTest {
     private lateinit var retryClient: ChatCompletionsClient
 
     companion object {
+        @JvmStatic
+        fun trailingSlashSuffixes() =
+            listOf(
+                Named.of("a single trailing slash", "/"),
+                Named.of("multiple trailing slashes", "///"),
+            )
+
         @JvmStatic
         fun transientFailures() =
             listOf(

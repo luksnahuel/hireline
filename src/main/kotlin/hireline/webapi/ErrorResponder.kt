@@ -17,12 +17,7 @@ class ErrorResponder {
             respond(ctx, statusOf(error), error)
         }
         routes.exception(UpstreamError::class.java) { error, ctx ->
-            log.warn(
-                "Upstream error on {} {}: {}",
-                ctx.method(),
-                ctx.path(),
-                error.javaClass.simpleName,
-            )
+            logUpstreamError(ctx, error)
             ctx.status(statusOf(error)).json(responseOf(error))
         }
         routes.exception(InvalidBodyError::class.java) { error, ctx ->
@@ -45,6 +40,18 @@ class ErrorResponder {
 
     fun responseOf(error: UpstreamError): ErrorResponse =
         ErrorResponse(error = error.javaClass.simpleName, message = error.clientMessage)
+
+    private fun logUpstreamError(ctx: Context, error: UpstreamError) {
+        log.atWarn()
+            .setCause(error.cause)
+            .log(
+                "Upstream error on {} {}: {} - {}",
+                ctx.method(),
+                ctx.path(),
+                error.javaClass.simpleName,
+                error.message,
+            )
+    }
 
     private fun respond(ctx: Context, status: HttpStatus, error: Exception) {
         ctx.status(status)

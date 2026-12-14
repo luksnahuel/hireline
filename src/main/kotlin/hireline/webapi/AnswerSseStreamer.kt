@@ -5,11 +5,13 @@ import hireline.platform.errors.UpstreamError
 import hireline.webapi.models.DoneEvent
 import hireline.webapi.models.TokenEvent
 import io.javalin.http.Context
+import io.javalin.http.HandlerType
 import io.javalin.http.sse.SseClient
 import io.javalin.http.sse.SseHandler
 import java.time.Duration
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.serialization.json.Json
+import org.slf4j.LoggerFactory
 
 class AnswerSseStreamer(
     private val errorResponder: ErrorResponder,
@@ -22,10 +24,17 @@ class AnswerSseStreamer(
     }
 
     fun stream(ctx: Context, answer: AnswerStream) {
-        SseHandler { client -> streamTo(client, answer) }.handle(ctx)
+        val method = ctx.method()
+        val path = ctx.path()
+        SseHandler { client -> streamTo(client, method, path, answer) }.handle(ctx)
     }
 
-    private fun streamTo(client: SseClient, answer: AnswerStream) {
+    private fun streamTo(
+        client: SseClient,
+        method: HandlerType,
+        path: String,
+        answer: AnswerStream,
+    ) {
         client.onClose { answer.close() }
         val writeLock = Any()
         val streaming = AtomicBoolean(true)
@@ -49,6 +58,7 @@ class AnswerSseStreamer(
             }
         } catch (e: UpstreamError) {
             streaming.set(false)
+            logUpstreamError(method, path, e)
             send(
                 client,
                 writeLock,
@@ -60,6 +70,18 @@ class AnswerSseStreamer(
             heartbeat.interrupt()
             heartbeat.join()
         }
+    }
+
+    private fun logUpstreamError(method: HandlerType, path: String, error: UpstreamError) {
+        log.atWarn()
+            .setCause(error.cause)
+            .log(
+                "Upstream error while streaming {} {}: {} - {}",
+                method,
+                path,
+                error.javaClass.simpleName,
+                error.message,
+            )
     }
 
     private fun send(client: SseClient, writeLock: Any, event: String, data: String) {
@@ -88,4 +110,6 @@ class AnswerSseStreamer(
             }
         }
     }
+
+    private val log = LoggerFactory.getLogger(AnswerSseStreamer::class.java)
 }
