@@ -1,4 +1,4 @@
-package hireline.testsupport
+package hireline.testsupport.platform.llm
 
 import io.javalin.Javalin
 import io.javalin.http.Context

@@ -5,11 +5,10 @@ import hireline.core.chat.domain.conversations.ConversationNotFoundError
 import hireline.core.chat.domain.conversations.Conversations
 import hireline.core.chat.domain.messages.MessageId
 import hireline.core.chat.domain.messages.Messages
-import hireline.core.chat.domain.messages.Roles
-import hireline.testsupport.ConversationBuilder
-import hireline.testsupport.DbTestExtension
-import hireline.testsupport.MessageBuilder
-import hireline.testsupport.MessageExamples
+import hireline.testsupport.core.chat.conversations.conversation
+import hireline.testsupport.core.chat.messages.MessageExamples
+import hireline.testsupport.core.chat.messages.message
+import hireline.testsupport.testing.DbTestExtension
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
@@ -22,7 +21,7 @@ class JooqMessagesTest : MessagesContractTest() {
     @Test
     fun `adding a message to a missing conversation throws ConversationNotFoundError`() {
         val missingConversationId = ConversationId()
-        val message = MessageBuilder(missingConversationId).build()
+        val message = message(missingConversationId)
 
         assertThrows<ConversationNotFoundError> { messages().add(message) }
     }
@@ -30,39 +29,30 @@ class JooqMessagesTest : MessagesContractTest() {
     @Test
     fun `replacing a message in a missing conversation throws ConversationNotFoundError`() {
         val missingConversationId = ConversationId()
-        val replacement = MessageBuilder(missingConversationId).build()
+        val replacement = message(missingConversationId)
 
         assertThrows<ConversationNotFoundError> { messages().replace(MessageId(), replacement) }
     }
 
     @Test
     fun `messages with identical timestamps preserve database identity sequence order`() {
-        val conversation = ConversationBuilder().build().also(conversations()::add)
+        val conversation = conversation().also(conversations()::add)
         val sameInstant = Instant.parse("2026-03-10T09:00:00Z")
         val first =
-            MessageBuilder(conversation.id)
-                .apply {
-                    role = Roles.User
-                    text = MessageExamples.HIRING_BRIEF
-                    createdAt = sameInstant
-                }
-                .build()
+            message(conversation.id) {
+                fromUser(MessageExamples.HIRING_BRIEF)
+                createdAt(sameInstant)
+            }
         val second =
-            MessageBuilder(conversation.id)
-                .apply {
-                    role = Roles.User
-                    text = MessageExamples.FOLLOW_UP_STACK
-                    createdAt = sameInstant
-                }
-                .build()
+            message(conversation.id) {
+                fromUser(MessageExamples.FOLLOW_UP_STACK)
+                createdAt(sameInstant)
+            }
         val third =
-            MessageBuilder(conversation.id)
-                .apply {
-                    role = Roles.Assistant
-                    text = MessageExamples.ROLE_DESCRIPTION
-                    createdAt = sameInstant
-                }
-                .build()
+            message(conversation.id) {
+                fromAssistant(MessageExamples.ROLE_DESCRIPTION)
+                createdAt(sameInstant)
+            }
 
         messages().add(first)
         messages().add(second)

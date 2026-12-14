@@ -1,16 +1,21 @@
-package hireline.testsupport
+package hireline.testsupport.fixtures
 
-abstract class PersistentBuilder<T>(private val persist: ((T) -> Unit)? = null) {
+@ScenarioDsl
+abstract class PersistentBuilder<T>(protected val repositories: RepositoryProvider? = null) {
     private val afterBuild = mutableListOf<(T) -> Unit>()
 
-    protected abstract fun create(): T
-
     fun build(): T {
-        val value = create()
-        persist?.invoke(value)
+        val value = doBuild()
+        if (repositories != null) {
+            doSave(value)
+        }
         afterBuild.forEach { it(value) }
         return value
     }
+
+    protected abstract fun doBuild(): T
+
+    protected abstract fun doSave(value: T)
 
     protected fun <C, B : PersistentBuilder<C>> child(
         createChild: (T) -> B,

@@ -1,7 +1,7 @@
 package hireline.core.chat.infrastructure.repositories
 
 import hireline.core.chat.domain.conversations.Conversations
-import hireline.testsupport.DbTestExtension
+import hireline.testsupport.testing.DbTestExtension
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.extension.RegisterExtension
 

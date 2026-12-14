@@ -1,4 +1,4 @@
-package hireline.testsupport
+package hireline.testsupport.testing
 
 import java.io.BufferedReader
 import java.io.InputStream

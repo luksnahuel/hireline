@@ -9,11 +9,13 @@ import hireline.platform.llm.ChatRoles
 import hireline.platform.llm.LlmIncompleteAnswerError
 import hireline.platform.llm.LlmProviderError
 import hireline.platform.time.Clock
-import hireline.testsupport.ConversationExamples
-import hireline.testsupport.FakeChatClient
-import hireline.testsupport.MemoryChatRepositories
-import hireline.testsupport.MessageExamples
-import hireline.testsupport.ScenarioBuilder
+import hireline.testsupport.core.chat.conversations.ConversationExamples
+import hireline.testsupport.core.chat.conversations.conversation
+import hireline.testsupport.core.chat.messages.MessageExamples
+import hireline.testsupport.fixtures.MemoryRepositoryProvider
+import hireline.testsupport.fixtures.RepositoryProvider
+import hireline.testsupport.fixtures.ScenarioBuilder
+import hireline.testsupport.platform.llm.FakeChatClient
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -194,7 +196,7 @@ class SendMessageTest {
     @BeforeEach
     fun setUp() {
         Clock.stoppedAt(ConversationExamples.DEFAULT_CREATED_AT)
-        repositories = MemoryChatRepositories()
+        repositories = MemoryRepositoryProvider()
         scenario = ScenarioBuilder(repositories)
         chatClient = FakeChatClient()
         handler = SendMessage.Handler(repositories.messages, chatClient)
@@ -209,7 +211,7 @@ class SendMessageTest {
         generateSequence { it.nextToken() }.toList()
     }
 
-    private lateinit var repositories: MemoryChatRepositories
+    private lateinit var repositories: RepositoryProvider
     private lateinit var scenario: ScenarioBuilder
     private lateinit var chatClient: FakeChatClient
     private lateinit var handler: SendMessage.Handler

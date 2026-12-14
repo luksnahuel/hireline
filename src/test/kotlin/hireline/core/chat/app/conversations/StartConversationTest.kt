@@ -2,8 +2,9 @@ package hireline.core.chat.app.conversations
 
 import hireline.core.chat.domain.conversations.ConversationId
 import hireline.platform.time.Clock
-import hireline.testsupport.ConversationExamples
-import hireline.testsupport.MemoryChatRepositories
+import hireline.testsupport.core.chat.conversations.ConversationExamples
+import hireline.testsupport.fixtures.MemoryRepositoryProvider
+import hireline.testsupport.fixtures.RepositoryProvider
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -31,7 +32,7 @@ class StartConversationTest {
     @BeforeEach
     fun setUp() {
         Clock.stoppedAt(ConversationExamples.DEFAULT_CREATED_AT)
-        repositories = MemoryChatRepositories()
+        repositories = MemoryRepositoryProvider()
         handler = StartConversation.Handler(repositories.conversations)
     }
 
@@ -40,6 +41,6 @@ class StartConversationTest {
         Clock.live()
     }
 
-    private lateinit var repositories: MemoryChatRepositories
+    private lateinit var repositories: RepositoryProvider
     private lateinit var handler: StartConversation.Handler
 }

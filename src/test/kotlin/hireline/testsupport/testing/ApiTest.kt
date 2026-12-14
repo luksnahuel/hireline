@@ -1,4 +1,4 @@
-package hireline.testsupport
+package hireline.testsupport.testing
 
 import hireline.HirelineApp
 import hireline.platform.llm.chatcompletions.LlmSettings
@@ -6,6 +6,11 @@ import hireline.platform.time.Clock
 import hireline.startup.DatabaseSettings
 import hireline.startup.HttpSettings
 import hireline.startup.Settings
+import hireline.testsupport.core.chat.conversations.ConversationExamples
+import hireline.testsupport.fixtures.JooqRepositoryProvider
+import hireline.testsupport.fixtures.RepositoryProvider
+import hireline.testsupport.fixtures.ScenarioBuilder
+import hireline.testsupport.platform.llm.FakeLlmProvider
 import java.time.Duration
 import org.jooq.DSLContext
 import org.junit.jupiter.api.AfterEach
@@ -22,7 +27,7 @@ abstract class ApiTest {
     protected val provider: FakeLlmProvider
         get() = runtime.provider
 
-    protected val repositories: JooqChatRepositories
+    protected val repositories: RepositoryProvider
         get() = runtime.repositories
 
     protected val scenario: ScenarioBuilder
@@ -64,7 +69,7 @@ abstract class ApiTest {
             )
         val api = HirelineApi("http://localhost:${app.port()}")
         val dsl: DSLContext = TestPostgres.dsl()
-        val repositories = JooqChatRepositories(dsl)
+        val repositories: RepositoryProvider = JooqRepositoryProvider(dsl)
         val scenario = ScenarioBuilder(repositories)
 
         init {

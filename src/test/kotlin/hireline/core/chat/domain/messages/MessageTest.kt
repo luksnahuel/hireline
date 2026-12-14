@@ -2,7 +2,7 @@ package hireline.core.chat.domain.messages
 
 import hireline.core.chat.domain.conversations.ConversationId
 import hireline.platform.time.Clock
-import hireline.testsupport.MessageExamples
+import hireline.testsupport.core.chat.messages.MessageExamples
 import java.time.Instant
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals

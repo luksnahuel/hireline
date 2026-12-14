@@ -1,6 +1,6 @@
 ---
 name: write-tests
-description: Guides writing fast, trustworthy tests across the hexagonal DDD test pyramid using ScenarioBuilder, PersistentBuilder, snapshot-honoring Memory* repositories, shared contract tests, rollback DbTest, thin real-commit ApiTest, and classicist fakes. Use when designing, adding, or refactoring tests at any layer.
+description: Guides writing fast, trustworthy tests across the hexagonal DDD test pyramid using modular testsupport packages, @ScenarioDsl fluent builders, RepositoryProvider, TestExamples, ScenarioBuilder, snapshot-honoring Memory* repositories, shared contract tests, rollback DbTest, thin real-commit ApiTest, and classicist fakes. Use when designing, adding, or refactoring tests at any layer.
 ---
 
 # Write tests
@@ -14,7 +14,7 @@ Put every behavior at the **lowest, fastest layer** that genuinely proves it:
 | Behavior under test | Layer | Infrastructure | Tag / speed |
 |---|---|---|---|
 | Aggregate invariants, value objects, typed ids, equality, clock usage | Domain test | Plain JUnit | fast |
-| Command orchestration, business branches, validation, outbound payload assembly, failure/cancellation recovery | Sociable use-case test | `Memory*` repos + `ScenarioBuilder` + `Fake*` | fast |
+| Command orchestration, business branches, validation, outbound payload assembly, failure/cancellation recovery | Sociable use-case test | `MemoryRepositoryProvider` + `ScenarioBuilder` + `Fake*` | fast |
 | Retry policy, error classifier, parser, `Bus`, HTTP client transport | Platform / startup test | Plain JUnit or in-process fake HTTP server | fast |
 | Repository CRUD, ordering, `NotFoundError`, snapshot isolation | Shared contract test | Abstract `*ContractTest` extended by `Memory*Test` and `Jooq*Test` | fast + `@Tag("slow")` |
 | Postgres FK `23503` mapping, identity sequences, unique constraints | `Jooq*Test` | `@Tag("slow")` + `DbTestExtension` (rollback tx) | slow |
@@ -22,11 +22,19 @@ Put every behavior at the **lowest, fastest layer** that genuinely proves it:
 | Route wiring, status mapping, JSON/SSE protocol, `Accept`/406, error redaction, disconnect cancellation | Thin API test | `ApiTest` (real app, real pool, real commits, truncation + `ScenarioBuilder`) | slow |
 | Layer imports, DDD/OO invariants, `Bus` handler wiring, doc/skill integrity | Harness tests | `ArchitectureTest`, `WiringTest`, `HarnessTest` | fast |
 
-## Fixtures: `PersistentBuilder` and `ScenarioBuilder`
-- Every aggregate gets `<Aggregate>Examples` (realistic, concrete domain copy — never `"foo"` or `"Old text"`) and `<Aggregate>Builder` extending `PersistentBuilder<T>`.
-- `PersistentBuilder<T>` accepts an optional persistence callback so builders work standalone in domain tests and auto-persist when called through `ScenarioBuilder`.
-- Use `child({ parent -> ChildBuilder(parent.id, persistChild) }, configure)` so parent rows always persist before child rows in both `Memory*` and Postgres.
-- Share the exact same `ScenarioBuilder(repositories)` across fast use-case tests (`Memory*Repositories`), `DbTest` (`Jooq*Repositories`), and `ApiTest` (`Jooq*Repositories`). Never chain HTTP calls to set up test fixtures.
+## Modular `testsupport` layout
+Organize `src/test/kotlin/<root>/testsupport/` into four sub-packages mirroring `src/main`:
+- `testsupport/fixtures/`: `@ScenarioDsl`, `PersistentBuilder`, `TestExamples`, `RepositoryProvider`, `MemoryRepositoryProvider`, `JooqRepositoryProvider`, and minimal `ScenarioBuilder(val repositories: RepositoryProvider)`.
+- `testsupport/core/<component>/<area>/`: `<Aggregate>Builder` (plus its unsaved `fun <aggregate>` and persisted `fun ScenarioBuilder.<aggregate>` DSL entrypoints), `<Aggregate>Examples`, and `Memory<Plural>`.
+- `testsupport/platform/<capability>/`: `Fake*` capability test doubles.
+- `testsupport/testing/`: `TestPostgres`, `DbTestExtension`, `DbTest`, `ApiTest`, and the HTTP test client.
+
+## Fixtures: `@ScenarioDsl`, `PersistentBuilder`, `RepositoryProvider`, and `ScenarioBuilder`
+- Annotate `PersistentBuilder<T>(protected val repositories: RepositoryProvider? = null)` with `@ScenarioDsl` (`@DslMarker`) so nested child blocks get compile-time scope safety and cannot accidentally call outer parent builder methods.
+- Keep builder state `private var` with fluent `apply` methods returning `this`, override `doBuild()` and `doSave(value)`, and call `child({ parent -> ChildBuilder(parent.id, repositories) }, configure)` so parent rows always persist before child rows in both `Memory*` and Postgres — with zero persist lambdas.
+- Keep `ScenarioBuilder(val repositories: RepositoryProvider)` minimal with zero aggregate-specific methods; place both unsaved (`fun <aggregate>(...)`) and persisted (`fun ScenarioBuilder.<aggregate>(...)`) DSL entrypoints next to each `<Aggregate>Builder` so `ScenarioBuilder` never becomes a god class.
+- Pair named domain constants in `<Aggregate>Examples` with thread-safe `TestExamples` rotating generators so builders produce varied realistic defaults without placeholders like `"foo"` or `"Old text"`.
+- Share the exact same `ScenarioBuilder(repositories)` across fast use-case tests (`MemoryRepositoryProvider`), `DbTest` (`JooqRepositoryProvider`), and `ApiTest` (`JooqRepositoryProvider`). Never chain HTTP calls to set up test fixtures.
 - Skeleton: [examples/ScenarioBuilder.kt](examples/ScenarioBuilder.kt).
 
 ## Snapshot-honoring `Memory*` repositories and shared contract tests
@@ -35,7 +43,7 @@ Put every behavior at the **lowest, fastest layer** that genuinely proves it:
 - Guarantee Liskov Substitution with an abstract `<Plural>ContractTest` extended by `Memory<Plural>Test` (fast, zero Docker) and `Jooq<Plural>Test` (`@Tag("slow")`, `@RegisterExtension val db = DbTestExtension()`).
 
 ## Rollback `DbTest` vs. real-commit `ApiTest`
-- **`DbTest` (`@Tag("slow")`):** opens a single JDBC connection with `autoCommit = false` and a savepoint-based jOOQ `TransactionProvider` against a singleton Testcontainers Postgres (migrated once), freezes `Clock`, and rolls back + restores `Clock.live()` in `@AfterEach`. Nested `dsl.transaction { ... }` calls use savepoints instead of committing early.
+- **`DbTest` (`@Tag("slow")`):** opens a single JDBC connection with `autoCommit = false` and a savepoint-based jOOQ `TransactionProvider` against a singleton Testcontainers Postgres (migrated once), exposes `dsl`, `repositories` (`JooqRepositoryProvider`), and `scenario`, freezes `Clock`, and rolls back + restores `Clock.live()` in `@AfterEach`. Nested `dsl.transaction { ... }` calls use savepoints instead of committing early.
 - **`ApiTest` (`@Tag("slow")`):** runs one shared app instance with a real `HikariDataSource` and real commits (so post-commit visibility and connection-pool behavior are never masked), truncating all non-Flyway tables and resetting fakes + `Clock` around each test. Keep `ApiTest` thin: 1 happy path per endpoint + controller-only HTTP/SSE protocol checks.
 - Skeleton: [examples/NotesApiTest.kt](examples/NotesApiTest.kt).
 
@@ -56,7 +64,7 @@ Put every behavior at the **lowest, fastest layer** that genuinely proves it:
 
 ## Done when
 - [ ] Every approved scenario lives at the lowest pyramid level that genuinely verifies it.
-- [ ] Fixtures use `ScenarioBuilder` and realistic `*Examples` (never HTTP setup chains or placeholder strings).
-- [ ] New repositories have snapshot-honoring `Memory*`, abstract `*ContractTest`, `Memory*Test`, and `Jooq*Test` (with DB-only constraint tests).
+- [ ] Fixtures live in the modular `testsupport` layout using `@ScenarioDsl`, `RepositoryProvider`, `ScenarioBuilder` extensions, and realistic `*Examples` + `TestExamples` (never HTTP setup chains or placeholder strings).
+- [ ] New repositories have snapshot-honoring `Memory*`, `RepositoryProvider` wiring, abstract `*ContractTest`, `Memory*Test`, and `Jooq*Test` (with DB-only constraint tests).
 - [ ] Fakes use staged sequences with zero call-count assertions; outbound assertions test only true outbound requirements.
 - [ ] Tests sit at the top of each file with blank-line Given-When-Then, zero comments, and pass `./console test:fast` and `./console verify`.

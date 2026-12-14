@@ -1,8 +1,10 @@
 package com.example.webapi
 
 import com.example.core.notes.domain.notes.NoteId
-import com.example.testsupport.ApiTest
-import com.example.testsupport.NoteExamples
+import com.example.testsupport.core.notes.notebooks.notebook
+import com.example.testsupport.core.notes.notes.NoteExamples
+import com.example.testsupport.core.notes.notes.draftNote
+import com.example.testsupport.testing.ApiTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Test
@@ -22,7 +24,7 @@ class NotesApiTest : ApiTest() {
     @Test
     fun `GET notes returns 200 with the persisted note payload`() {
         val notebook = scenario.notebook()
-        val note = scenario.note(notebook.id) { body = NoteExamples.RELEASE_CHECKLIST }
+        val note = scenario.draftNote(notebook.id, NoteExamples.RELEASE_CHECKLIST)
 
         val payload = api.readNote(note.id.toString())
 

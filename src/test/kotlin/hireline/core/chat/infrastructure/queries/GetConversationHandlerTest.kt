@@ -6,8 +6,11 @@ import hireline.core.chat.app.conversations.models.MessageDto
 import hireline.core.chat.domain.conversations.ConversationId
 import hireline.core.chat.domain.conversations.ConversationNotFoundError
 import hireline.core.sharedkernel.InvalidIdError
-import hireline.testsupport.DbTest
-import hireline.testsupport.MessageExamples
+import hireline.testsupport.core.chat.conversations.conversation
+import hireline.testsupport.core.chat.messages.MessageExamples
+import hireline.testsupport.core.chat.messages.assistantMessage
+import hireline.testsupport.core.chat.messages.userMessage
+import hireline.testsupport.testing.DbTest
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -31,15 +34,15 @@ class GetConversationHandlerTest : DbTest() {
         val thirdTimestamp = Instant.parse("2026-03-10T09:03:00Z")
         val first =
             scenario.userMessage(conversation.id, MessageExamples.HIRING_BRIEF) {
-                createdAt = firstTimestamp
+                createdAt(firstTimestamp)
             }
         val second =
             scenario.assistantMessage(conversation.id, MessageExamples.ASSISTANT_CLARIFICATION) {
-                createdAt = secondTimestamp
+                createdAt(secondTimestamp)
             }
         val third =
             scenario.userMessage(conversation.id, MessageExamples.FOLLOW_UP_STACK) {
-                createdAt = thirdTimestamp
+                createdAt(thirdTimestamp)
             }
 
         val result = handler().handle(GetConversation(conversation.id.toString()))

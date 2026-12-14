@@ -5,9 +5,8 @@ import com.tngtech.archunit.core.importer.ClassFileImporter
 import com.tngtech.archunit.core.importer.ImportOption
 import hireline.platform.bus.Command
 import hireline.platform.bus.Query
-import hireline.testsupport.FakeChatClient
-import hireline.testsupport.MemoryConversations
-import hireline.testsupport.MemoryMessages
+import hireline.testsupport.fixtures.MemoryRepositoryProvider
+import hireline.testsupport.platform.llm.FakeChatClient
 import org.jooq.SQLDialect
 import org.jooq.impl.DSL
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -33,10 +32,11 @@ class WiringTest {
                 }
         assertTrue(discovered.isNotEmpty(), "Expected at least one Command or Query to be wired")
 
+        val repositories = MemoryRepositoryProvider()
         val bus =
             HirelineApp.wireBus(
-                conversations = MemoryConversations(),
-                messages = MemoryMessages(),
+                conversations = repositories.conversations,
+                messages = repositories.messages,
                 chatClient = FakeChatClient(),
                 database = DSL.using(SQLDialect.POSTGRES),
             )

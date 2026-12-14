@@ -1,4 +1,4 @@
-package hireline.testsupport
+package hireline.testsupport.core.chat.messages
 
 import hireline.core.chat.domain.conversations.ConversationId
 import hireline.core.chat.domain.messages.Message

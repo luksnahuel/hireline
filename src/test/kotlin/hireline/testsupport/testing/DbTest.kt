@@ -1,5 +1,7 @@
-package hireline.testsupport
+package hireline.testsupport.testing
 
+import hireline.testsupport.fixtures.RepositoryProvider
+import hireline.testsupport.fixtures.ScenarioBuilder
 import org.jooq.DSLContext
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.extension.RegisterExtension
@@ -11,7 +13,7 @@ abstract class DbTest {
     protected val dsl: DSLContext
         get() = db.dsl
 
-    protected val repositories: JooqChatRepositories
+    protected val repositories: RepositoryProvider
         get() = db.repositories
 
     protected val scenario: ScenarioBuilder

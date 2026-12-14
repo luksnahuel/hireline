@@ -1,4 +1,4 @@
-package com.example.testsupport
+package com.example.testsupport.core.notes.notes
 
 import com.example.core.notes.domain.notes.Note
 import com.example.core.notes.domain.notes.NoteId

@@ -1,4 +1,4 @@
-package hireline.testsupport
+package hireline.testsupport.testing
 
 import hireline.startup.Migrations
 import java.sql.Connection

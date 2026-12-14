@@ -1,5 +1,6 @@
-package hireline.testsupport
+package hireline.testsupport.core.chat.messages
 
+import hireline.testsupport.fixtures.TestExamples
 import java.time.Instant
 
 object MessageExamples {
@@ -13,4 +14,15 @@ object MessageExamples {
     const val INITIAL_TAGLINE = "Hire engineers faster."
     const val REVISED_TAGLINE = "Better engineering hires, less noise."
     val DEFAULT_CREATED_AT: Instant = Instant.parse("2026-03-10T09:01:00Z")
+
+    val userPrompts = TestExamples(HIRING_BRIEF, FOLLOW_UP_STACK, TAGLINE_PROMPT)
+
+    val assistantReplies = TestExamples(ASSISTANT_CLARIFICATION, ROLE_DESCRIPTION, REVISED_TAGLINE)
+
+    val timestamps =
+        TestExamples(
+            DEFAULT_CREATED_AT,
+            Instant.parse("2026-03-10T09:02:00Z"),
+            Instant.parse("2026-03-10T09:03:00Z"),
+        )
 }

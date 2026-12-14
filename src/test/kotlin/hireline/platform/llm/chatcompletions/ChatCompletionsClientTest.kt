@@ -7,8 +7,8 @@ import hireline.platform.llm.LlmIncompleteAnswerError
 import hireline.platform.llm.LlmProviderError
 import hireline.platform.llm.LlmRateLimitedError
 import hireline.platform.llm.LlmTimeoutError
-import hireline.testsupport.FakeLlmProvider
-import hireline.testsupport.MessageExamples
+import hireline.testsupport.core.chat.messages.MessageExamples
+import hireline.testsupport.platform.llm.FakeLlmProvider
 import java.time.Duration
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals

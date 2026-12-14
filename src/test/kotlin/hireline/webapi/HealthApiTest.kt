@@ -5,7 +5,7 @@ import hireline.platform.llm.chatcompletions.LlmSettings
 import hireline.startup.DatabaseSettings
 import hireline.startup.HttpSettings
 import hireline.startup.Settings
-import hireline.testsupport.TestPostgres
+import hireline.testsupport.testing.TestPostgres
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest

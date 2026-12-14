@@ -1,4 +1,4 @@
-package hireline.testsupport
+package hireline.testsupport.platform.llm
 
 import hireline.platform.errors.UpstreamError
 import hireline.platform.llm.ChatClient

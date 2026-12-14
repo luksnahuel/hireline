@@ -1,6 +1,10 @@
-package hireline.testsupport
+package hireline.testsupport.testing
 
 import hireline.platform.time.Clock
+import hireline.testsupport.core.chat.conversations.ConversationExamples
+import hireline.testsupport.fixtures.JooqRepositoryProvider
+import hireline.testsupport.fixtures.RepositoryProvider
+import hireline.testsupport.fixtures.ScenarioBuilder
 import java.sql.Connection
 import java.sql.Savepoint
 import java.time.Instant
@@ -20,7 +24,7 @@ class DbTestExtension : BeforeEachCallback, AfterEachCallback {
     lateinit var dsl: DSLContext
         private set
 
-    lateinit var repositories: JooqChatRepositories
+    lateinit var repositories: RepositoryProvider
         private set
 
     lateinit var scenario: ScenarioBuilder
@@ -35,7 +39,7 @@ class DbTestExtension : BeforeEachCallback, AfterEachCallback {
                 .set(SQLDialect.POSTGRES)
                 .set(SavepointTransactionProvider(connection))
         dsl = DSL.using(configuration)
-        repositories = JooqChatRepositories(dsl)
+        repositories = JooqRepositoryProvider(dsl)
         scenario = ScenarioBuilder(repositories)
     }
 

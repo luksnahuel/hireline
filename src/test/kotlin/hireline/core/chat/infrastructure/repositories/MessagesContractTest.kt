@@ -3,10 +3,9 @@ package hireline.core.chat.infrastructure.repositories
 import hireline.core.chat.domain.conversations.Conversations
 import hireline.core.chat.domain.messages.Message
 import hireline.core.chat.domain.messages.Messages
-import hireline.core.chat.domain.messages.Roles
-import hireline.testsupport.ConversationBuilder
-import hireline.testsupport.MessageBuilder
-import hireline.testsupport.MessageExamples
+import hireline.testsupport.core.chat.conversations.conversation
+import hireline.testsupport.core.chat.messages.MessageExamples
+import hireline.testsupport.core.chat.messages.message
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Test
@@ -25,27 +24,10 @@ abstract class MessagesContractTest {
     fun `messages are returned in insertion order and isolated per conversation`() {
         val firstConversation = addConversation()
         val otherConversation = addConversation()
-        val firstPrompt =
-            MessageBuilder(firstConversation.id)
-                .apply {
-                    role = Roles.User
-                    text = MessageExamples.HIRING_BRIEF
-                }
-                .build()
+        val firstPrompt = message(firstConversation.id) { fromUser(MessageExamples.HIRING_BRIEF) }
         val firstReply =
-            MessageBuilder(firstConversation.id)
-                .apply {
-                    role = Roles.Assistant
-                    text = MessageExamples.ASSISTANT_CLARIFICATION
-                }
-                .build()
-        val otherPrompt =
-            MessageBuilder(otherConversation.id)
-                .apply {
-                    role = Roles.User
-                    text = MessageExamples.TAGLINE_PROMPT
-                }
-                .build()
+            message(firstConversation.id) { fromAssistant(MessageExamples.ASSISTANT_CLARIFICATION) }
+        val otherPrompt = message(otherConversation.id) { fromUser(MessageExamples.TAGLINE_PROMPT) }
 
         messages().add(firstPrompt)
         messages().add(otherPrompt)
@@ -64,41 +46,14 @@ abstract class MessagesContractTest {
     @Test
     fun `replacing the trailing message swaps it while preserving prior history order`() {
         val conversation = addConversation()
-        val opening =
-            MessageBuilder(conversation.id)
-                .apply {
-                    role = Roles.User
-                    text = MessageExamples.HIRING_BRIEF
-                }
-                .build()
+        val opening = message(conversation.id) { fromUser(MessageExamples.HIRING_BRIEF) }
         val openingReply =
-            MessageBuilder(conversation.id)
-                .apply {
-                    role = Roles.Assistant
-                    text = MessageExamples.ASSISTANT_CLARIFICATION
-                }
-                .build()
-        val taglinePrompt =
-            MessageBuilder(conversation.id)
-                .apply {
-                    role = Roles.User
-                    text = MessageExamples.TAGLINE_PROMPT
-                }
-                .build()
+            message(conversation.id) { fromAssistant(MessageExamples.ASSISTANT_CLARIFICATION) }
+        val taglinePrompt = message(conversation.id) { fromUser(MessageExamples.TAGLINE_PROMPT) }
         val initialAnswer =
-            MessageBuilder(conversation.id)
-                .apply {
-                    role = Roles.Assistant
-                    text = MessageExamples.INITIAL_TAGLINE
-                }
-                .build()
+            message(conversation.id) { fromAssistant(MessageExamples.INITIAL_TAGLINE) }
         val revisedAnswer =
-            MessageBuilder(conversation.id)
-                .apply {
-                    role = Roles.Assistant
-                    text = MessageExamples.REVISED_TAGLINE
-                }
-                .build()
+            message(conversation.id) { fromAssistant(MessageExamples.REVISED_TAGLINE) }
         messages().add(opening)
         messages().add(openingReply)
         messages().add(taglinePrompt)
@@ -122,19 +77,9 @@ abstract class MessagesContractTest {
         val conversation = addConversation()
         val otherConversation = addConversation()
         val otherMessage =
-            MessageBuilder(otherConversation.id)
-                .apply {
-                    role = Roles.Assistant
-                    text = MessageExamples.INITIAL_TAGLINE
-                }
-                .build()
+            message(otherConversation.id) { fromAssistant(MessageExamples.INITIAL_TAGLINE) }
         val replacement =
-            MessageBuilder(conversation.id)
-                .apply {
-                    role = Roles.Assistant
-                    text = MessageExamples.REVISED_TAGLINE
-                }
-                .build()
+            message(conversation.id) { fromAssistant(MessageExamples.REVISED_TAGLINE) }
         messages().add(otherMessage)
 
         messages().replace(otherMessage.id, replacement)
@@ -152,7 +97,7 @@ abstract class MessagesContractTest {
     @Test
     fun `reading message history reconstructs fresh instances from stored snapshots`() {
         val conversation = addConversation()
-        val message = MessageBuilder(conversation.id).build()
+        val message = message(conversation.id)
         messages().add(message)
 
         val firstRead = messages().historyOf(conversation.id).single()
@@ -166,5 +111,5 @@ abstract class MessagesContractTest {
 
     protected abstract fun messages(): Messages
 
-    private fun addConversation() = ConversationBuilder().build().also(conversations()::add)
+    private fun addConversation() = conversation().also(conversations()::add)
 }

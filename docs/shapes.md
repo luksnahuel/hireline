@@ -13,6 +13,9 @@ Cross-cutting shapes used across the codebase. When a change can't follow them, 
 | Repository contract test | `<Plural>ContractTest` | `ConversationsContractTest` |
 | Test fixture builder | `<Aggregate>Builder` | `ConversationBuilder` |
 | Realistic test examples | `<Aggregate>Examples` | `ConversationExamples` |
+| Cyclic test example generator | `TestExamples` | `MessageExamples.userPrompts` |
+| Repository provider (tests) | `RepositoryProvider` | `MemoryRepositoryProvider`, `JooqRepositoryProvider` |
+| Scenario DSL scope marker | `@ScenarioDsl` | `PersistentBuilder` |
 | Enum | plural noun | `Roles` |
 | Error | `*Error` | `ConversationNotFoundError` |
 | Use case | `VerbNoun` | `StartConversation`, `GetConversation` |
@@ -27,7 +30,7 @@ Cross-cutting shapes used across the codebase. When a change can't follow them, 
 - One main type per file, named after it. Nest a type only when it belongs exclusively to the parent (`Handler`, `Snapshot`).
 - Inside a component: `domain/<area>/`, `app/<area>/` (command/query return models — DTOs and stream wrappers like `AnswerStream` — in `app/<area>/models/`), `infrastructure/{repositories,queries,<port>}/`.
 - In `webapi/`: `WebApp`, `ErrorResponder`, protocol streamers, and controllers at the root; wire request, error, and event models in `webapi/models/`.
-- In tests: shared builders, fakes, `Memory*` repositories, `ScenarioBuilder`, `DbTest`, and `ApiTest` live in `src/test/kotlin/hireline/testsupport/`; repository contract tests and implementations live in `core/<component>/infrastructure/repositories/`.
+- In tests: `src/test/kotlin/hireline/testsupport/` mirrors `src/main` across four sub-packages — `fixtures/` (`@ScenarioDsl`, `PersistentBuilder`, `TestExamples`, `RepositoryProvider`, `MemoryRepositoryProvider`, `JooqRepositoryProvider`, minimal `ScenarioBuilder`), `core/<component>/<area>/` (`<Aggregate>Builder` with top-level `fun <aggregate>` and `fun ScenarioBuilder.<aggregate>` DSL entrypoints, `<Aggregate>Examples`, `Memory<Plural>`), `platform/<capability>/` (`Fake*` doubles), and `testing/` (`TestPostgres`, `DbTestExtension`, `DbTest`, `ApiTest`, `HirelineApi`). Repository contract tests and implementations live in `core/<component>/infrastructure/repositories/`.
 - **Strict OO and stepdown rule:** only `Main.kt` has top-level `fun main()`. Every other production file defines a class (zero procedural `*Kt` file-facade classes, enforced by `ArchitectureTest`). Inside a class, public API stays at the top, private helpers follow in stepdown order, `private val log` sits at the bottom of the class body, and class-owned constants live in the class's `companion object` at the bottom — never as top-level `private` declarations outside the class.
 
 ## Time

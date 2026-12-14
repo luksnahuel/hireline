@@ -15,7 +15,8 @@ Before writing code, check `docs/architecture.md`, `docs/conventions.md`, `docs/
 | jOOQ repository implementation | `src/main/kotlin/<root>/core/<component>/infrastructure/repositories/` |
 | Flyway migration | `src/main/resources/db/migration/V<n>__<description>.sql` |
 | Sociable domain tests | `src/test/kotlin/<root>/core/<component>/domain/<area>/` |
-| `Memory<Plural>`, `<Aggregate>Examples`, `<Aggregate>Builder` | `src/test/kotlin/<root>/testsupport/` |
+| `Memory<Plural>`, `<Aggregate>Examples`, `<Aggregate>Builder` (with DSL entrypoints) | `src/test/kotlin/<root>/testsupport/core/<component>/<area>/` |
+| `RepositoryProvider`, `MemoryRepositoryProvider`, `JooqRepositoryProvider` wiring | `src/test/kotlin/<root>/testsupport/fixtures/` |
 | `<Plural>ContractTest`, `Memory<Plural>Test`, `Jooq<Plural>Test` | `src/test/kotlin/<root>/core/<component>/infrastructure/repositories/` |
 
 ## Typed id
@@ -47,10 +48,15 @@ Before writing code, check `docs/architecture.md`, `docs/conventions.md`, `docs/
 - Skeleton: [examples/JooqNotes.kt](examples/JooqNotes.kt).
 
 ## Test doubles, builders, and contract tests
-- Implement `Memory<Plural>` in `testsupport/` storing `Snapshot` records and rebuilding fresh aggregates via `<Aggregate>.from(snapshot)` on every read. Honor ordering and `NotFoundError`, and do **not** simulate DB-only FK or unique constraints.
+- Implement `Memory<Plural>` in `testsupport/core/<component>/<area>/` storing `Snapshot` records and rebuilding fresh aggregates via `<Aggregate>.from(snapshot)` on every read. Honor ordering and `NotFoundError`, and do **not** simulate DB-only FK or unique constraints. Expose the repository on `RepositoryProvider`, `MemoryRepositoryProvider`, and `JooqRepositoryProvider` in `testsupport/fixtures/`.
   - Skeleton: [examples/MemoryNotes.kt](examples/MemoryNotes.kt).
-- Add `<Aggregate>Examples` with realistic domain data and `<Aggregate>Builder` extending `PersistentBuilder<T>` in `testsupport/`, wired into `ScenarioBuilder`.
-  - Skeletons: [examples/NoteExamples.kt](examples/NoteExamples.kt), [examples/NoteBuilder.kt](examples/NoteBuilder.kt).
+- Add `<Aggregate>Examples` in `testsupport/core/<component>/<area>/` combining realistic named constants (for assertions) with `TestExamples` rotating generators (for varied builder defaults).
+  - Skeleton: [examples/NoteExamples.kt](examples/NoteExamples.kt).
+- Add `<Aggregate>Builder(repositories: RepositoryProvider? = null)` extending `@ScenarioDsl`-annotated `PersistentBuilder<T>` in `testsupport/core/<component>/<area>/`:
+  - Keep all fields `private var` and expose fluent `apply` methods returning `this`.
+  - Override `doBuild()` and `doSave(value)` (`repositories?.<plural>?.add(value)`), and pass `repositories` directly into `child(...)` builders (zero persist lambdas).
+  - Place both unsaved (`fun <aggregate>(...)`) and persisted (`fun ScenarioBuilder.<aggregate>(...)`) DSL entrypoints in the same file so `ScenarioBuilder` stays minimal.
+  - Skeleton: [examples/NoteBuilder.kt](examples/NoteBuilder.kt).
 - Write an abstract `<Plural>ContractTest` covering `add`, `findBy`, `get`, `<Aggregate>NotFoundError`, ordering/mutations, and snapshot isolation, then extend it with `Memory<Plural>Test` (fast) and `Jooq<Plural>Test` (`@Tag("slow")`, rollback `DbTestExtension`, plus Postgres FK `23503` and sequence-ordering tests).
   - Skeletons: [examples/NotesContractTest.kt](examples/NotesContractTest.kt), [examples/JooqNotesTest.kt](examples/JooqNotesTest.kt).
 
@@ -71,4 +77,4 @@ Before writing code, check `docs/architecture.md`, `docs/conventions.md`, `docs/
 - [ ] Enum database conversions use exhaustive `when`, and FK handling checks the exact migration constraint name.
 - [ ] Insertion ordering uses an identity column (never `max(...) + 1`), and no unrequested indexes were added.
 - [ ] Custom `toString()` is added only where needed and never exposes body text or secrets.
-- [ ] `Memory<Plural>`, `<Aggregate>Examples`, `<Aggregate>Builder`, `<Plural>ContractTest`, `Memory<Plural>Test`, and `Jooq<Plural>Test` (including Postgres FK checks) all pass.
+- [ ] `Memory<Plural>`, `RepositoryProvider` wiring, `<Aggregate>Examples`, `@ScenarioDsl` fluent `<Aggregate>Builder` (with `ScenarioBuilder` extensions), `<Plural>ContractTest`, `Memory<Plural>Test`, and `Jooq<Plural>Test` (including Postgres FK checks) all pass.

@@ -4,8 +4,8 @@ import com.example.core.notes.domain.notebooks.Notebooks
 import com.example.core.notes.domain.notes.NoteId
 import com.example.core.notes.domain.notes.NoteNotFoundError
 import com.example.core.notes.domain.notes.Notes
-import com.example.testsupport.NoteBuilder
-import com.example.testsupport.NotebookBuilder
+import com.example.testsupport.core.notes.notebooks.notebook
+import com.example.testsupport.core.notes.notes.note
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertNull
@@ -15,8 +15,8 @@ import org.junit.jupiter.api.assertThrows
 abstract class NotesContractTest {
     @Test
     fun `finding an added note returns an equal note with the same snapshot`() {
-        val notebook = NotebookBuilder().build().also(notebooks()::add)
-        val note = NoteBuilder(notebook.id).build()
+        val notebook = notebook().also(notebooks()::add)
+        val note = note(notebook.id)
         notes().add(note)
 
         val found = notes().findBy(note.id)
@@ -36,8 +36,8 @@ abstract class NotesContractTest {
 
     @Test
     fun `reading a note reconstructs a fresh instance from its stored snapshot`() {
-        val notebook = NotebookBuilder().build().also(notebooks()::add)
-        val note = NoteBuilder(notebook.id).build()
+        val notebook = notebook().also(notebooks()::add)
+        val note = note(notebook.id)
         notes().add(note)
 
         val firstRead = notes().findBy(note.id)

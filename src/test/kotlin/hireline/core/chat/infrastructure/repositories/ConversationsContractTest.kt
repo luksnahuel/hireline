@@ -3,7 +3,7 @@ package hireline.core.chat.infrastructure.repositories
 import hireline.core.chat.domain.conversations.ConversationId
 import hireline.core.chat.domain.conversations.ConversationNotFoundError
 import hireline.core.chat.domain.conversations.Conversations
-import hireline.testsupport.ConversationBuilder
+import hireline.testsupport.core.chat.conversations.conversation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertNull
@@ -13,7 +13,7 @@ import org.junit.jupiter.api.assertThrows
 abstract class ConversationsContractTest {
     @Test
     fun `finding an added conversation returns an equal conversation with the same snapshot`() {
-        val conversation = ConversationBuilder().build()
+        val conversation = conversation()
         conversations().add(conversation)
 
         val found = conversations().findBy(conversation.id)
@@ -30,7 +30,7 @@ abstract class ConversationsContractTest {
 
     @Test
     fun `getting an existing conversation returns it`() {
-        val conversation = ConversationBuilder().build()
+        val conversation = conversation()
         conversations().add(conversation)
 
         val found = conversations().get(conversation.id)
@@ -47,7 +47,7 @@ abstract class ConversationsContractTest {
 
     @Test
     fun `reading a conversation reconstructs a fresh instance from its stored snapshot`() {
-        val conversation = ConversationBuilder().build()
+        val conversation = conversation()
         conversations().add(conversation)
 
         val firstRead = conversations().findBy(conversation.id)

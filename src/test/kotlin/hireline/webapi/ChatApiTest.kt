@@ -2,10 +2,13 @@ package hireline.webapi
 
 import hireline.core.chat.domain.conversations.ConversationId
 import hireline.core.chat.domain.messages.Roles
-import hireline.testsupport.ApiTest
-import hireline.testsupport.FakeLlmProvider
-import hireline.testsupport.HirelineApi
-import hireline.testsupport.MessageExamples
+import hireline.testsupport.core.chat.conversations.conversation
+import hireline.testsupport.core.chat.messages.MessageExamples
+import hireline.testsupport.core.chat.messages.assistantMessage
+import hireline.testsupport.core.chat.messages.userMessage
+import hireline.testsupport.platform.llm.FakeLlmProvider
+import hireline.testsupport.testing.ApiTest
+import hireline.testsupport.testing.HirelineApi
 import java.time.Instant
 import java.util.UUID
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -37,11 +40,11 @@ class ChatApiTest : ApiTest() {
         val conversation = scenario.conversation()
         val first =
             scenario.userMessage(conversation.id, MessageExamples.HIRING_BRIEF) {
-                createdAt = firstTimestamp
+                createdAt(firstTimestamp)
             }
         val second =
             scenario.assistantMessage(conversation.id, MessageExamples.ASSISTANT_CLARIFICATION) {
-                createdAt = secondTimestamp
+                createdAt(secondTimestamp)
             }
 
         val response = api.readConversation(conversation.id.toString())
