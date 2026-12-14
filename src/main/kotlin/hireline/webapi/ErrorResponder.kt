@@ -4,7 +4,6 @@ import hireline.core.sharedkernel.DomainError
 import hireline.core.sharedkernel.NotFoundError
 import hireline.platform.llm.LlmError
 import hireline.platform.llm.LlmIncompleteAnswerError
-import hireline.platform.llm.LlmProviderError
 import hireline.platform.llm.LlmRateLimitedError
 import hireline.platform.llm.LlmTimeoutError
 import hireline.webapi.models.ErrorResponse
@@ -69,7 +68,6 @@ class ErrorResponder {
                 is LlmIncompleteAnswerError ->
                     HttpStatus.BAD_GATEWAY to
                         (error.message ?: "The LLM provider returned an incomplete answer")
-                is LlmProviderError -> HttpStatus.BAD_GATEWAY to "The LLM provider failed"
                 else -> HttpStatus.BAD_GATEWAY to "The LLM provider failed"
             }
         return MappedLlmError(status, ErrorResponse(error.javaClass.simpleName, message))

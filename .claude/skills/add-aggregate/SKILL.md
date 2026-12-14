@@ -1,6 +1,6 @@
 ---
 name: add-aggregate
-description: Creates or evolves a domain aggregate, typed id, domain error, enum, repository contract, jOOQ repository, or Flyway migration (including running generateJooq). Use when adding or modifying persistent domain entities, invariants, database tables, or repository implementations.
+description: Creates or evolves a domain aggregate, typed id, domain error, enum, repository contract, jOOQ and in-memory repositories, shared contract tests, test builders, or Flyway migration (including running jOOQ generation). Use when adding or modifying persistent domain entities, invariants, database tables, or repository implementations.
 ---
 
 # Add or evolve an aggregate
@@ -15,6 +15,8 @@ Before writing code, check `docs/architecture.md`, `docs/conventions.md`, `docs/
 | jOOQ repository implementation | `src/main/kotlin/<root>/core/<component>/infrastructure/repositories/` |
 | Flyway migration | `src/main/resources/db/migration/V<n>__<description>.sql` |
 | Sociable domain tests | `src/test/kotlin/<root>/core/<component>/domain/<area>/` |
+| `Memory<Plural>`, `<Aggregate>Examples`, `<Aggregate>Builder` | `src/test/kotlin/<root>/testsupport/` |
+| `<Plural>ContractTest`, `Memory<Plural>Test`, `Jooq<Plural>Test` | `src/test/kotlin/<root>/core/<component>/infrastructure/repositories/` |
 
 ## Typed id
 - Extend the shared-kernel `Id` with three plain constructors: `()`, `(raw: String)`, and `(value: UUID)`.
@@ -29,6 +31,7 @@ Before writing code, check `docs/architecture.md`, `docs/conventions.md`, `docs/
 - Implement `equals` and `hashCode` by `id` (same concrete class and equal `id`).
 - Persist state through a nested `data class Snapshot`, a `snapshot()` method, and `companion object { fun from(snapshot: Snapshot) }`.
 - Write a custom `toString()` only when log context or redaction requires it (ids, kinds, sizes — never body text or secrets).
+- Keep all private helpers inside the class body (stepdown order) and constants in its `companion object` — zero top-level procedural helper files.
 - Skeleton: [examples/Note.kt](examples/Note.kt).
 
 ## Repository
@@ -37,28 +40,35 @@ Before writing code, check `docs/architecture.md`, `docs/conventions.md`, `docs/
 - Skeleton: [examples/Notes.kt](examples/Notes.kt).
 - Implement `Jooq<Plural>` in `infrastructure/repositories/`:
   - Map snapshots to table rows and records back via `<Aggregate>.from(...)`.
-  - Convert `Instant` ↔ `OffsetDateTime` in UTC (`atOffset(ZoneOffset.UTC)` / `toInstant()`).
+  - Convert `Instant` <-> `OffsetDateTime` in UTC (`atOffset(ZoneOffset.UTC)` / `toInstant()`).
   - Map enums with an exhaustive `when` in both directions; throw `IllegalStateException` on an unknown database value.
   - Catch `DataAccessException` on Postgres foreign-key violation (`23503`) matching the exact FK constraint name on `PSQLException`, and throw the referenced `<Aggregate>NotFoundError`.
   - Keep private mapping helpers inside the repository class body (stepdown order) and SQL constants in its `companion object`.
 - Skeleton: [examples/JooqNotes.kt](examples/JooqNotes.kt).
 
+## Test doubles, builders, and contract tests
+- Implement `Memory<Plural>` in `testsupport/` storing `Snapshot` records and rebuilding fresh aggregates via `<Aggregate>.from(snapshot)` on every read. Honor ordering and `NotFoundError`, and do **not** simulate DB-only FK or unique constraints.
+  - Skeleton: [examples/MemoryNotes.kt](examples/MemoryNotes.kt).
+- Add `<Aggregate>Examples` with realistic domain data and `<Aggregate>Builder` extending `PersistentBuilder<T>` in `testsupport/`, wired into `ScenarioBuilder`.
+  - Skeletons: [examples/NoteExamples.kt](examples/NoteExamples.kt), [examples/NoteBuilder.kt](examples/NoteBuilder.kt).
+- Write an abstract `<Plural>ContractTest` covering `add`, `findBy`, `get`, `<Aggregate>NotFoundError`, ordering/mutations, and snapshot isolation, then extend it with `Memory<Plural>Test` (fast) and `Jooq<Plural>Test` (`@Tag("slow")`, rollback `DbTestExtension`, plus Postgres FK `23503` and sequence-ordering tests).
+  - Skeletons: [examples/NotesContractTest.kt](examples/NotesContractTest.kt), [examples/JooqNotesTest.kt](examples/JooqNotesTest.kt).
+
 ## Migrations and jOOQ
 - Add a new Flyway migration `V<n>__<description>.sql`; never edit an applied migration.
 - When insertion ordering is required, use `BIGINT GENERATED ALWAYS AS IDENTITY` (never `max(position) + 1`).
 - Stop and ask before adding indexes.
-- Run `./gradlew generateJooq` after any migration change. Never edit generated jOOQ classes by hand.
+- Run `./console jooq` after any migration change. Never edit generated jOOQ classes by hand.
 
 ## Tests
 - Write sociable domain tests for invariants, equality, and clock-driven creation in `src/test/.../domain/<area>/`.
-- Use `@ParameterizedTest` with `Named.of(...)` for input variants, and call `Clock.live()` in `@AfterEach` whenever a test stops the clock.
-- Leave repository coverage to end-to-end tests unless a query has branching or logic they do not reach.
+- Use `@ParameterizedTest` with `Named.of(...)` for input variants, place `@Test` methods at the top of the file, and restore `Clock.live()` in `@AfterEach` whenever a test stops the clock.
+- Run `./console test:fast` during development and `./console verify` when done.
 
 ## Done when
-*(Mechanical checks — layer imports, formatting, tests, and jOOQ drift — are verified by `ArchitectureTest`, `ktfmt`, and CI.)*
-- [ ] Invariants live on the aggregate and throw named `DomainError` subclasses instead of `require`/`check`/`error()`.
-- [ ] Other aggregates are referenced only by typed id, and `equals`/`hashCode` compare by `id`.
+*(Mechanical checks — layer imports, aggregate constructors/equals/hashCode, zero `require`/`check` in domain, zero direct wall-clock calls, zero `*Kt` facades, formatting, and jOOQ drift — are verified by `ArchitectureTest`, `ktfmt`, and `./console verify`.)*
+- [ ] Other aggregates are referenced only by typed id, and invariants express domain concepts cleanly.
 - [ ] Enum database conversions use exhaustive `when`, and FK handling checks the exact migration constraint name.
 - [ ] Insertion ordering uses an identity column (never `max(...) + 1`), and no unrequested indexes were added.
 - [ ] Custom `toString()` is added only where needed and never exposes body text or secrets.
-- [ ] Domain tests cover invariants and equality and restore `Clock.live()` if stopped.
+- [ ] `Memory<Plural>`, `<Aggregate>Examples`, `<Aggregate>Builder`, `<Plural>ContractTest`, `Memory<Plural>Test`, and `Jooq<Plural>Test` (including Postgres FK checks) all pass.

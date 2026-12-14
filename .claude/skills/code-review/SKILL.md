@@ -1,0 +1,51 @@
+---
+name: code-review
+description: Performs a senior software craftsmanship review of a diff in a pure-Kotlin hexagonal DDD codebase, focusing strictly on domain modeling, cohesion, coupling, persistence correctness, readability, test trustworthiness, and Broken Windows that mechanical checks cannot catch. Use before finalizing a milestone or commit, or when asked to review changes.
+---
+
+# Senior software craftsmanship review
+
+## Scope: human judgment only
+Skip everything already enforced by the build (`ktfmtCheck`, `ArchitectureTest`, `WiringTest`, `HarnessTest`): formatting, import sorting, layer imports, zero `*Kt` procedural files, raw `require`/`check` in domain, direct wall-clock calls, missing `Bus` wiring, and doc link checks. Spend 100% of review attention on design quality, correctness, and maintainability that static rules cannot see.
+
+## Review lenses
+
+### 1. Domain modeling and Tell, Don't Ask
+- **Rich vs. anemic domain:** Are business rules enacted inside the domain object or leaked into use-case handlers and controllers?
+- **Tell, Don't Ask:** Does a caller inspect flags, status codes, or subtype chains (`when (error)`) to make decisions that belong as behavior or properties on the object itself?
+- **Ubiquitous language:** Do class, method, and error names speak the domain rather than transport, SQL, or framework mechanics?
+- **Error precision:** When callers or adapters must handle two failures differently, does each failure have its own named `DomainError` or capability error subtype?
+- **Primitive obsession vs. YAGNI:** Does every new type earn its place with a rule, and are we avoiding speculative abstractions or unused extension points?
+
+### 2. Cohesion, coupling, and one level of abstraction
+- **Thin orchestrators:** Does each command handler orchestrate at one level of abstraction, delegating translation/payload building to a focused class and persistence to repositories?
+- **Thin controllers:** Do controllers stick strictly to routing, header checks, JSON parsing, one `Bus` dispatch, and delegating streaming/protocol mechanics to dedicated webapi classes?
+- **Duplicated knowledge vs. coincidental similarity:** Are parallel `when` switches or split mappings consolidated when they change for the same reason, while unrelated shapes stay separate?
+- **Object design:** Are stateless utilities turned into proper instantiated collaborators rather than ambient global `object` singletons (except genuine process-wide hooks like `Clock`)?
+
+### 3. Persistence, concurrency, and failure safety
+- **Component data ownership:** Does any infrastructure adapter write to tables owned by another component?
+- **Unnecessary queries:** Does an insert command load a parent aggregate solely to check existence instead of mapping the DB FK (`23503`) with exact constraint matching?
+- **Ordering and transactions:** Does insertion order use an identity sequence (never `max + 1`)? Are multi-statement mutations wrapped in transactions so partial state cannot leak on failure?
+- **Stream, socket, and lifecycle cleanup:** Are `AutoCloseable` streams, pools, and HTTP clients closed on both success and failure paths (including startup failures)? Are concurrent writes to shared response streams (e.g., data thread vs. heartbeat thread) properly synchronized without deadlock?
+- **Secret and error redaction:** Does any `toString()`, log line, or HTTP/SSE error payload leak raw upstream error bodies, API keys, credentials, or free-text user content?
+
+### 4. Test trustworthiness and pyramid discipline
+- **Right layer:** Are business rules tested in fast sociable use-case tests rather than slow HTTP tests? Is `ApiTest` limited to one happy path per endpoint plus controller-only HTTP/SSE semantics?
+- **Fixture hygiene:** Do tests build state via `ScenarioBuilder` and realistic `*Examples` rather than HTTP setup chains or placeholder strings?
+- **Liskov parity:** Do `Memory*` repositories store snapshots, rebuild fresh instances on read, and pass the exact same `*ContractTest` as `Jooq*` without faking DB-only constraints?
+- **Classicist fakes:** Are multi-step scenarios driven by staged response sequences rather than brittle call-count assertions? Are outbound inspections limited to true outbound requirements?
+- **Honesty:** Are there any weakened assertions, skipped/dropped tests, or test-only hacks hardcoded into production code (such as test-short timeouts)?
+
+### 5. Readability and Broken Windows
+- **Stepdown order:** Public API at top, private helpers below in reading order, logger at bottom of class body, constants in `companion object` at bottom.
+- **Zero comments unless external why:** Flag comments that explain *what* code does instead of extracting a clearly named method or constant.
+- **No dead code or partial cleanups:** Every unused helper, orphaned file, or leftover debug hook is removed cleanly.
+
+## Output format
+Inspect the full `git diff` and report findings grouped by severity:
+- **Blocker:** correctness bug, concurrency race, data/secret leak, or weakened test — must fix before commit.
+- **Design:** coupling, abstraction leak, anemic modeling, or pyramid violation worth fixing now.
+- **Polish:** minor naming, clarity, or stepdown cleanup.
+
+For each finding, cite the exact file and line range, explain *why* it harms correctness or changeability, and give the concrete fix. If no real issues remain, say so plainly without inventing nitpicks.

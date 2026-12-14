@@ -15,6 +15,12 @@ class AnswerSseStreamer(
     private val errorResponder: ErrorResponder,
     private val heartbeatInterval: Duration,
 ) {
+    init {
+        require(heartbeatInterval > Duration.ZERO) {
+            "heartbeatInterval must be positive: $heartbeatInterval"
+        }
+    }
+
     fun stream(ctx: Context, answer: AnswerStream) {
         SseHandler { client -> streamTo(client, answer) }.handle(ctx)
     }

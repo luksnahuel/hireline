@@ -30,16 +30,14 @@ class HirelineApp private constructor(private val webApp: WebApp) : AutoCloseabl
         fun start(settings: Settings): HirelineApp {
             log.info("Starting with {}", settings)
             val database = Database(settings.database)
-            var chatClient: ChatCompletionsClient? = null
+            val chatClient = ChatCompletionsClient(settings.llm)
             try {
                 database.waitUntilReady()
                 Migrations(database.dataSource).run()
 
                 val conversations = JooqConversations(database.dsl)
                 val messages = JooqMessages(database.dsl)
-                chatClient = ChatCompletionsClient(settings.llm)
                 val bus = wireBus(conversations, messages, chatClient, database.dsl)
-                val activeChatClient = chatClient
 
                 val webApp =
                     WebApp(
@@ -47,14 +45,14 @@ class HirelineApp private constructor(private val webApp: WebApp) : AutoCloseabl
                             bus = bus,
                             heartbeatInterval = settings.http.heartbeatInterval,
                             onStopped = {
-                                activeChatClient.close()
+                                chatClient.close()
                                 database.close()
                             },
                         )
                         .start(settings.http.port)
                 return HirelineApp(webApp)
             } catch (e: Exception) {
-                chatClient?.close()
+                chatClient.close()
                 database.close()
                 throw e
             }

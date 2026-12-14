@@ -50,6 +50,8 @@ object TestPostgres {
         }
     }
 
+    fun dsl(): DSLContext = DSL.using(dataSource(), SQLDialect.POSTGRES)
+
     fun createContainer(): PostgreSQLContainer =
         PostgreSQLContainer(
             DockerImageName.parse(System.getProperty("pgvectorImage"))
@@ -62,6 +64,4 @@ object TestPostgres {
             user = postgres.username
             password = postgres.password
         }
-
-    fun dsl(): DSLContext = DSL.using(dataSource(), SQLDialect.POSTGRES)
 }

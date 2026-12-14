@@ -17,6 +17,8 @@ class Bus {
 
     fun <R> ask(query: Query<R>): R = dispatch(query)
 
+    fun hasHandlerFor(requestType: KClass<*>): Boolean = requestType in handlers
+
     private fun <T : Any> add(requestType: KClass<T>, handle: (T) -> Any?) {
         check(requestType !in handlers) { "${requestType.qualifiedName} already has a handler" }
         handlers[requestType] = { request -> handle(requestType.java.cast(request)) }

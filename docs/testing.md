@@ -3,13 +3,33 @@
 ## What a test targets
 A test targets a unit of behavior, not a unit of code such as a class or a function. A refactor that keeps the behavior doesn't break a test. Tests are code too: each one adds coupling, so each one earns its place.
 
-## Levels
-- **End-to-end.** Every behavior a user can trigger through an external port has an end-to-end test, with only the edges faked. In this repo, that means real HTTP and a real Postgres (Testcontainers), with the LLM faked. Each scenario of an approved spec is one end-to-end test.
-- **Sociable domain tests.** A domain class with rules of its own gets tests that run it with its real collaborators, faking only the edges.
-- **Repositories.** No separate tests for now: the end-to-end tests cover them through a real Postgres. A query with logic the end-to-end tests don't reach gets its own test.
+## Test pyramid
+Run fast tests (`./console test:fast`, zero Docker, target <3s) during development and full verification (`./console verify`) before finishing. Any test that starts Docker or Postgres carries `@Tag("slow")`.
+
+| Level | Speed | Infrastructure | What it covers |
+|---|---|---|---|
+| Domain tests | fast | Plain JUnit | Aggregate invariants, typed ids, equality, clock-driven creation |
+| Sociable use-case tests | fast | `Memory*` repos + `ScenarioBuilder` + `Fake*` | Every business rule, command orchestration, prompt assembly, validation, and failure/cancellation recovery |
+| Platform & startup tests | fast | Plain JUnit / in-process fake server | Retry policies, error classification, parsers, `Bus`, DB retry, HTTP client transport (`FakeLlmProvider`) |
+| Repository contract tests | fast + slow | Abstract `*ContractTest` extended by `Memory*Test` (fast) and `Jooq*Test` (`DbTestExtension`, slow) | Liskov Substitution between `Memory*` and `Jooq*` (`add`, `findBy`, `get`, ordering, `replace`, `NotFoundError`, snapshot isolation); `Jooq*Test` adds DB-only FK and sequence checks |
+| DB query tests | slow (`DbTest`) | Per-test rollback transaction (`autoCommit = false` + savepoint support) against singleton `TestPostgres` | Pure-read query handlers (`Get*Handler`): ordering, missing rows, malformed ids, exact DTO fields |
+| Thin API tests | slow (`ApiTest`) | Shared `HirelineApp` + real `HikariDataSource` + real commits + table truncation + `ScenarioBuilder` | 1 happy path per endpoint plus controller-only HTTP/SSE protocol behavior (`Accept`/406, malformed JSON/400, `DomainError` 400/404 payloads, `LlmError` 502/503/504 redaction, SSE `error` events, client disconnect) |
+| Architecture, wiring & harness tests | fast | ArchUnit + JUnit | Layer dependencies, DDD/OO invariants, every `Command`/`Query` wired on `Bus`, doc links and skill portability |
+
+## Fixtures and `Memory*` repositories
+- Share `PersistentBuilder`, `<Aggregate>Builder`, `<Aggregate>Examples`, and `ScenarioBuilder` across fast use-case tests, `DbTest`, and `ApiTest`. Never set up test state over HTTP when `ScenarioBuilder` can persist it directly.
+- Use concrete, realistic domain examples in `*Examples` — never generic placeholders like `"foo"`, `"Old answer"`, or `"New answer"`.
+- `Memory*` repositories store snapshots and reconstruct fresh aggregates via `from(snapshot)` on every read, honor exact ordering and `NotFoundError`, and do **not** simulate DB-only FK or unique constraints (those belong in `Jooq*Test`).
+
+## Fakes
+- Prefer hand-written in-memory fakes over mocking frameworks.
+- Drive multi-step behavior (retries, retry exhaustion, non-retryable fail-fast, mid-stream drops) with **staged response sequences** — never assert call counts on fakes.
+- Assert an outbound boundary on a fake only when the outbound effect itself is the requirement: outbound prompt/request payload, zero outbound requests on rejected invalid input, or upstream stream closed on disconnect.
 
 ## Shape of a test
-- Each test checks one behavior. Its name states that behavior in business terms, not the name of the method under test.
-- The body has three blocks, given, when and then, split by blank lines and with no comments.
-- Tests that differ only in their input and expected result are written once, as a parameterized test; each case is named after the example it shows.
-- A new test goes into an existing test file when one fits; a new file comes only when none does.
+- Put `@Test` / `@ParameterizedTest` methods at the **top** of every test file; put `@BeforeEach`/`@AfterEach`, fields, private helpers, and `companion object` at the **bottom**.
+- Each test checks one behavior, named in business terms rather than method names.
+- Split Given, When, and Then by blank lines with zero comments.
+- Use `@ParameterizedTest` with `Named.of(...)` for input/output variants.
+- Place a new test in an existing test file when one fits; add a new file only when none does.
+- **Break-the-code-once check:** before trusting a new test, confirm that breaking the production behavior it guards makes the test fail.

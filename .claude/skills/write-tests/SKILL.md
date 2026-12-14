@@ -1,0 +1,62 @@
+---
+name: write-tests
+description: Guides writing fast, trustworthy tests across the hexagonal DDD test pyramid using ScenarioBuilder, PersistentBuilder, snapshot-honoring Memory* repositories, shared contract tests, rollback DbTest, thin real-commit ApiTest, and classicist fakes. Use when designing, adding, or refactoring tests at any layer.
+---
+
+# Write tests
+
+## Read first
+Before writing tests, read `docs/testing.md`, `docs/shapes.md`, and the ephemeral spec gate in `docs/workflow.md`. Follow their rules without duplicating them here.
+
+## Pyramid decision table
+Put every behavior at the **lowest, fastest layer** that genuinely proves it:
+
+| Behavior under test | Layer | Infrastructure | Tag / speed |
+|---|---|---|---|
+| Aggregate invariants, value objects, typed ids, equality, clock usage | Domain test | Plain JUnit | fast |
+| Command orchestration, business branches, validation, outbound payload assembly, failure/cancellation recovery | Sociable use-case test | `Memory*` repos + `ScenarioBuilder` + `Fake*` | fast |
+| Retry policy, error classifier, parser, `Bus`, HTTP client transport | Platform / startup test | Plain JUnit or in-process fake HTTP server | fast |
+| Repository CRUD, ordering, `NotFoundError`, snapshot isolation | Shared contract test | Abstract `*ContractTest` extended by `Memory*Test` and `Jooq*Test` | fast + `@Tag("slow")` |
+| Postgres FK `23503` mapping, identity sequences, unique constraints | `Jooq*Test` | `@Tag("slow")` + `DbTestExtension` (rollback tx) | slow |
+| Pure-read query handlers (`Get*Handler`) and SQL projections | DB query test | `DbTest` (`autoCommit = false` + savepoint rollback) | slow |
+| Route wiring, status mapping, JSON/SSE protocol, `Accept`/406, error redaction, disconnect cancellation | Thin API test | `ApiTest` (real app, real pool, real commits, truncation + `ScenarioBuilder`) | slow |
+| Layer imports, DDD/OO invariants, `Bus` handler wiring, doc/skill integrity | Harness tests | `ArchitectureTest`, `WiringTest`, `HarnessTest` | fast |
+
+## Fixtures: `PersistentBuilder` and `ScenarioBuilder`
+- Every aggregate gets `<Aggregate>Examples` (realistic, concrete domain copy — never `"foo"` or `"Old text"`) and `<Aggregate>Builder` extending `PersistentBuilder<T>`.
+- `PersistentBuilder<T>` accepts an optional persistence callback so builders work standalone in domain tests and auto-persist when called through `ScenarioBuilder`.
+- Use `child({ parent -> ChildBuilder(parent.id, persistChild) }, configure)` so parent rows always persist before child rows in both `Memory*` and Postgres.
+- Share the exact same `ScenarioBuilder(repositories)` across fast use-case tests (`Memory*Repositories`), `DbTest` (`Jooq*Repositories`), and `ApiTest` (`Jooq*Repositories`). Never chain HTTP calls to set up test fixtures.
+- Skeleton: [examples/ScenarioBuilder.kt](examples/ScenarioBuilder.kt).
+
+## Snapshot-honoring `Memory*` repositories and shared contract tests
+- Store `Snapshot` values inside `Memory<Plural>` and reconstruct fresh instances via `<Aggregate>.from(snapshot)` on every read, so mutating an aggregate without saving can never silently leak into storage.
+- Honor exact ordering and `NotFoundError` semantics, but do **not** simulate DB-only FK or unique constraints in `Memory*` — those belong exclusively in `Jooq<Plural>Test`.
+- Guarantee Liskov Substitution with an abstract `<Plural>ContractTest` extended by `Memory<Plural>Test` (fast, zero Docker) and `Jooq<Plural>Test` (`@Tag("slow")`, `@RegisterExtension val db = DbTestExtension()`).
+
+## Rollback `DbTest` vs. real-commit `ApiTest`
+- **`DbTest` (`@Tag("slow")`):** opens a single JDBC connection with `autoCommit = false` and a savepoint-based jOOQ `TransactionProvider` against a singleton Testcontainers Postgres (migrated once), freezes `Clock`, and rolls back + restores `Clock.live()` in `@AfterEach`. Nested `dsl.transaction { ... }` calls use savepoints instead of committing early.
+- **`ApiTest` (`@Tag("slow")`):** runs one shared app instance with a real `HikariDataSource` and real commits (so post-commit visibility and connection-pool behavior are never masked), truncating all non-Flyway tables and resetting fakes + `Clock` around each test. Keep `ApiTest` thin: 1 happy path per endpoint + controller-only HTTP/SSE protocol checks.
+- Skeleton: [examples/NotesApiTest.kt](examples/NotesApiTest.kt).
+
+## Classicist fakes
+- Write small, explicit in-memory fakes instead of using mocking libraries.
+- Verify retry, exhaustion, fail-fast, and mid-stream drop rules using **staged response sequences**:
+  - Retry succeeds: stage 2 transient failures + 1 success -> assert success result.
+  - Exhaustion stops retrying: stage 3 transient failures + 1 unreachable success -> assert expected error (proves it never called attempt 4 without checking call counts).
+  - Non-retryable fails immediately: stage 1 permanent failure + 1 unreachable success -> assert expected error immediately.
+- Never assert call counts on fakes. Inspect outbound boundaries only when the outbound effect itself is the requirement: exact outbound payload sent, zero outbound calls on rejected invalid input, or upstream stream closed on disconnect.
+
+## Structure and verification
+- Place all `@Test` / `@ParameterizedTest` methods at the **top** of every test class; place `@BeforeEach`/`@AfterEach`, fields, private helpers, and `companion object` at the **bottom**.
+- Separate Given, When, and Then by single blank lines with **zero comments**.
+- Use `@ParameterizedTest(name = ...)` with `Named.of(...)` for variant tables.
+- **Break-the-code-once check:** temporarily break the production rule your new test guards (or confirm a deliberate bug turns it red) before trusting a green run.
+- Run `./console test:fast` (target <3s, zero Docker) during iteration and `./console verify` before finishing.
+
+## Done when
+- [ ] Every approved scenario lives at the lowest pyramid level that genuinely verifies it.
+- [ ] Fixtures use `ScenarioBuilder` and realistic `*Examples` (never HTTP setup chains or placeholder strings).
+- [ ] New repositories have snapshot-honoring `Memory*`, abstract `*ContractTest`, `Memory*Test`, and `Jooq*Test` (with DB-only constraint tests).
+- [ ] Fakes use staged sequences with zero call-count assertions; outbound assertions test only true outbound requirements.
+- [ ] Tests sit at the top of each file with blank-line Given-When-Then, zero comments, and pass `./console test:fast` and `./console verify`.

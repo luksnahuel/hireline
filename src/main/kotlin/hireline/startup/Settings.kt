@@ -10,7 +10,7 @@ class Settings(val database: DatabaseSettings, val http: HttpSettings, val llm: 
 
         fun fromEnv(values: Map<String, String>): Settings = fromEnv(Env(values))
 
-        internal fun fromEnv(env: Env): Settings =
+        private fun fromEnv(env: Env): Settings =
             Settings(
                 DatabaseSettings.fromEnv(env),
                 HttpSettings.fromEnv(env),

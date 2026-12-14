@@ -40,16 +40,16 @@ From Kamil Grzybek, "Modular Monolith: A Primer" (2019), and Herberto Graça, "E
 - Driving adapters live outside `core`, one top-level package each (`webapi`).
 - Driving adapters (`webapi` now; MCP and the scheduler later) send commands and queries through the bus. They import only the bus, the app layer's commands, queries and DTOs, the shared kernel's error types, and depth-1 `platform` error types (`platform/<capability>/` exceptions) so they can translate upstream failures into protocol responses. They never import `domain`, `infrastructure`, or concrete provider sub-packages (`platform/<capability>/<provider>/`).
 - Commands, queries and their results carry only primitives and DTOs made of primitives. A command's result may also be a stream of primitives that the caller reads and closes. No domain type crosses the entry point except an error that extends `DomainError`, thrown through it. Handlers turn primitives into value objects, so validation runs in the core the same way for every caller.
-- `platform`: reusable, business-agnostic technical capabilities (`bus/`, `time/`, `llm/`). Every capability puts its contract at depth-1 (`platform/<capability>/`, which `core/*/app` may import, excluding `Bus`) and concrete provider implementations in a sub-package (`platform/<capability>/<provider>/`, wired only by `Main.kt`). It imports no component, no driving adapter, no `startup`, and no generated jOOQ classes.
-- `startup`: process boot wiring (env settings, DB pool, retry, migrations) used only by `Main.kt` (and test bootstrap). It depends only on `startup`, `platform`, and libraries.
+- `platform`: reusable, business-agnostic technical capabilities (`bus/`, `time/`, `llm/`). Every capability puts its contract at depth-1 (`platform/<capability>/`, which `core/*/app` may import, excluding `Bus`) and concrete provider implementations in a sub-package (`platform/<capability>/<provider>/`, wired only by `HirelineApp`). It imports no component, no driving adapter, no `startup`, and no generated jOOQ classes.
+- `startup`: process boot wiring (env settings, DB pool, retry, migrations) used only by `HirelineApp` and `Main.kt` (and test bootstrap). It depends only on `startup`, `platform`, and libraries.
 - `infrastructure.jooq.generated`: hireline's generated jOOQ table and record classes, used only by `core/*/infrastructure`.
-- `Main.kt`: the composition root, the only place that imports everything. It registers every handler explicitly, one line per handler: no annotations, no classpath scanning.
+- `HirelineApp.kt` and `Main.kt`: the composition root, the only place that imports everything. `HirelineApp.wireBus(...)` registers every handler explicitly, one line per handler: no annotations, no classpath scanning.
 
 ## Command/query bus
 - Added with the first use case.
 - Why: one pipeline for cross-cutting concerns and one entry point for every delivery mechanism. The indirection is worth it.
 
 ## How each rule is enforced
-- Architecture test (`ArchitectureTest`, ArchUnit): every rule above that the import graph shows.
+- Architecture and wiring tests (`ArchitectureTest`, `WiringTest`): layer imports, DDD/OO invariants, and complete `Bus` handler registration.
 - Review: writes to another component's tables, and no business logic in driving adapters.
 - Parked until a second component has tables: splitting the generated table classes by component (a schema per component, or a codegen rule), so that table access shows up as imports.

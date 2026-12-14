@@ -9,27 +9,34 @@ Cross-cutting shapes used across the codebase. When a change can't follow them, 
 | Typed id | `<Aggregate>Id` | `ConversationId` |
 | Repository contract | plural noun | `Conversations` |
 | jOOQ repository | `Jooq<Plural>` | `JooqConversations` |
+| In-memory repository | `Memory<Plural>` | `MemoryConversations` |
+| Repository contract test | `<Plural>ContractTest` | `ConversationsContractTest` |
+| Test fixture builder | `<Aggregate>Builder` | `ConversationBuilder` |
+| Realistic test examples | `<Aggregate>Examples` | `ConversationExamples` |
 | Enum | plural noun | `Roles` |
 | Error | `*Error` | `ConversationNotFoundError` |
 | Use case | `VerbNoun` | `StartConversation`, `GetConversation` |
 | DTO | `*Dto` | `MessageDto` |
 | Controller | `*Controller` | `ConversationsController` |
+| HTTP server wrapper | `WebApp` | `WebApp` |
+| HTTP/stream error translator | `ErrorResponder` | `ErrorResponder` |
 | Settings | `*Settings` | `LlmSettings` |
-| Hand-written test double | `Fake*` | `FakeLlmProvider` |
+| Hand-written test double | `Fake*` | `FakeChatClient`, `FakeLlmProvider` |
 
 ## Files and layout
 - One main type per file, named after it. Nest a type only when it belongs exclusively to the parent (`Handler`, `Snapshot`).
 - Inside a component: `domain/<area>/`, `app/<area>/` (command/query return models — DTOs and stream wrappers like `AnswerStream` — in `app/<area>/models/`), `infrastructure/{repositories,queries,<port>}/`.
-- In `webapi/`: controllers at the root; wire request and event models in `webapi/models/`.
-- **Stepdown rule:** public API at the top; private helpers and constants at the bottom. Inside a class, private helper methods live at the bottom of the class body (stepdown order), `private val log` lives at the bottom of the class body, and class-owned constants live in the class's `companion object` at the bottom — never as top-level `private` declarations outside the class. Top-level `private` helpers, constants, and loggers are only for files with no class (such as `Main.kt`, `WebApp.kt`, or `Retry.kt`).
+- In `webapi/`: `WebApp`, `ErrorResponder`, protocol streamers, and controllers at the root; wire request, error, and event models in `webapi/models/`.
+- In tests: shared builders, fakes, `Memory*` repositories, `ScenarioBuilder`, `DbTest`, and `ApiTest` live in `src/test/kotlin/hireline/testsupport/`; repository contract tests and implementations live in `core/<component>/infrastructure/repositories/`.
+- **Strict OO and stepdown rule:** only `Main.kt` has top-level `fun main()`. Every other production file defines a class (zero procedural `*Kt` file-facade classes, enforced by `ArchitectureTest`). Inside a class, public API stays at the top, private helpers follow in stepdown order, `private val log` sits at the bottom of the class body, and class-owned constants live in the class's `companion object` at the bottom — never as top-level `private` declarations outside the class.
 
 ## Time
-- Read time through static `Clock.now()` (`platform/time/Clock.kt`), which returns `Instant`.
+- Read time through static `Clock.now()` (`platform/time/Clock.kt`), which returns `Instant`. Direct wall-clock calls in `core` are forbidden (`ArchitectureTest`).
 - Tests freeze time with `Clock.stoppedAt(instant)` and restore it with `Clock.live()`.
 - The domain sets `createdAt`; a column default is never the source of truth.
 
 ## Settings
-- Env-var loading lives in `startup/` (`Settings.fromEnv()` and process-boot settings like `DatabaseSettings`, `HttpSettings`).
+- Env-var loading lives in `startup/` (`Settings.fromEnv()`, `Env`, and process-boot settings like `DatabaseSettings`, `HttpSettings`).
 - Capability config objects (such as `LlmSettings`) stay as plain value classes in their capability sub-package under `platform/`, with no dependency on `startup/`.
 - Write a custom `toString()` that redacts secrets (keys, passwords, credentials).
 
@@ -38,5 +45,7 @@ Cross-cutting shapes used across the codebase. When a change can't follow them, 
 - Write a custom `toString()` only where log context or redaction needs it: ids, kinds, and sizes — never message text, keys, or secrets.
 
 ## Recipes
-- `add-aggregate` (`.claude/skills/add-aggregate/`): creating or evolving aggregates, typed ids, enums, domain errors, repositories, and migrations.
-- `add-usecase` (`.claude/skills/add-usecase/`): creating or evolving commands, queries, DTOs, pure-read query handlers, wiring, and controller routes.
+- [`add-aggregate`](../.claude/skills/add-aggregate/SKILL.md): creating or evolving aggregates, typed ids, enums, domain errors, repositories, contract tests, builders, and migrations.
+- [`add-usecase`](../.claude/skills/add-usecase/SKILL.md): creating or evolving commands, queries, DTOs, pure-read query handlers, wiring, controller routes, and tests.
+- [`write-tests`](../.claude/skills/write-tests/SKILL.md): choosing the right test pyramid layer, building fixtures with `ScenarioBuilder`, writing contract/DB/API tests, and using classicist fakes.
+- [`code-review`](../.claude/skills/code-review/SKILL.md): senior software craftsmanship self-audit focusing on domain modeling, cohesion, persistence safety, and test trustworthiness.

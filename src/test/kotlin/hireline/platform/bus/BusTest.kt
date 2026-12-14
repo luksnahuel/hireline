@@ -1,7 +1,9 @@
 package hireline.platform.bus
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
@@ -14,6 +16,8 @@ class BusTest {
         val result = bus.send(RenameTopic("Backend Hiring"))
 
         assertEquals("renamed:Backend Hiring", result)
+        assertTrue(bus.hasHandlerFor(RenameTopic::class))
+        assertFalse(bus.hasHandlerFor(FindTopic::class))
     }
 
     @Test
