@@ -2,6 +2,7 @@ package hireline.webapi
 
 import hireline.core.chat.app.conversations.StartConversation
 import hireline.platform.bus.Bus
+import hireline.webapi.models.ErrorResponse
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -17,7 +18,7 @@ class WebAppTest {
     fun `an unhandled exception returns 500 without leaking its message`() {
         val bus = Bus()
         bus.register(StartConversation::class) { throw RuntimeException("secret db password") }
-        val app = createWebApp(PGSimpleDataSource(), bus, onStopped = {}).start(0)
+        val app = WebApp(PGSimpleDataSource(), bus).start(0)
         try {
             val request =
                 HttpRequest.newBuilder(URI("http://localhost:${app.port()}/conversations"))
@@ -37,7 +38,7 @@ class WebAppTest {
 
     @Test
     fun `a malformed request body returns 400 with InvalidBodyError`() {
-        val app = createWebApp(PGSimpleDataSource(), Bus(), onStopped = {}).start(0)
+        val app = WebApp(PGSimpleDataSource(), Bus()).start(0)
         try {
             val request =
                 HttpRequest.newBuilder(

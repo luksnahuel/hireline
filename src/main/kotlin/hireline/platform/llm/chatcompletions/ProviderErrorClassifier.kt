@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
-internal object ProviderErrorClassifier {
+internal class ProviderErrorClassifier {
     fun errorFor(status: Int, body: String): LlmError =
         if (status == TOO_MANY_REQUESTS && !isBillingOrQuotaError(body)) {
             LlmRateLimitedError(body)
@@ -40,8 +40,10 @@ internal object ProviderErrorClassifier {
 
     @Serializable private class ErrorDetail(val code: String? = null, val type: String? = null)
 
-    private const val TOO_MANY_REQUESTS = 429
-    private const val SPEND_LIMIT_SUFFIX = "_spend_limit_exceeded"
-    private val BILLING_DENYLIST = setOf("insufficient_quota", "credit_balance_exhausted")
-    private val json = Json { ignoreUnknownKeys = true }
+    companion object {
+        private const val TOO_MANY_REQUESTS = 429
+        private const val SPEND_LIMIT_SUFFIX = "_spend_limit_exceeded"
+        private val BILLING_DENYLIST = setOf("insufficient_quota", "credit_balance_exhausted")
+        private val json = Json { ignoreUnknownKeys = true }
+    }
 }

@@ -26,8 +26,8 @@ data class Regenerate(val conversationId: String) : Command<AnswerStream> {
             }
 
             val lastMessage = history.last()
-            val prompt = if (lastMessage.role == Roles.Assistant) history.dropLast(1) else history
-            val tokens = chatClient.stream(chatMessagesOf(prompt))
+            val prompt = ConversationPrompt.forRegeneration(history)
+            val tokens = chatClient.stream(prompt.messages)
             return AnswerStream(tokens) { text -> keepAnswer(conversationId, lastMessage, text) }
         }
 

@@ -12,7 +12,7 @@ class ProviderErrorClassifierTest {
     @ParameterizedTest(name = "{0} is classified as a billing/quota LlmProviderError")
     @MethodSource("billingQuotaBodies")
     fun `a 429 with a billing or quota error body is classified as LlmProviderError`(body: String) {
-        val error = ProviderErrorClassifier.errorFor(429, body)
+        val error = classifier.errorFor(429, body)
 
         val providerError = assertInstanceOf(LlmProviderError::class.java, error)
         assertEquals(429, providerError.status)
@@ -23,10 +23,12 @@ class ProviderErrorClassifierTest {
     fun `a 429 without a billing or quota error body is classified as LlmRateLimitedError`(
         body: String,
     ) {
-        val error = ProviderErrorClassifier.errorFor(429, body)
+        val error = classifier.errorFor(429, body)
 
         assertInstanceOf(LlmRateLimitedError::class.java, error)
     }
+
+    private val classifier = ProviderErrorClassifier()
 
     companion object {
         @JvmStatic

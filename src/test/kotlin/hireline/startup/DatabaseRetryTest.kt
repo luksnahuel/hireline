@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
-class RetryTest {
+class DatabaseRetryTest {
     @Test
     fun `succeeds after two connection failures`() {
         var attempts = 0
@@ -53,9 +53,5 @@ class RetryTest {
     }
 
     private fun retryConnection(timeoutMillis: Int, action: () -> Unit) =
-        retryDatabaseConnection(
-            delay = 10.milliseconds,
-            timeout = timeoutMillis.milliseconds,
-            action = action,
-        )
+        DatabaseRetry(delay = 10.milliseconds, timeout = timeoutMillis.milliseconds).run(action)
 }

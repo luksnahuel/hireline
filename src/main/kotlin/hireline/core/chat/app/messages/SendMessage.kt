@@ -20,7 +20,8 @@ data class SendMessage(val conversationId: String, val text: String) : Command<A
             val conversationId = ConversationId(command.conversationId)
             messages.add(Message.fromUser(conversationId, command.text))
 
-            val tokens = chatClient.stream(chatMessagesOf(messages.historyOf(conversationId)))
+            val prompt = ConversationPrompt.of(messages.historyOf(conversationId))
+            val tokens = chatClient.stream(prompt.messages)
             return AnswerStream(tokens) { text -> keepAnswer(conversationId, text) }
         }
 

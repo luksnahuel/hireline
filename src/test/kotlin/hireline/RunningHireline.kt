@@ -15,10 +15,10 @@ class RunningHireline private constructor() : AutoCloseable {
     private val postgres = pgvectorContainer().apply { start() }
     val provider = FakeLlmProvider().apply { start() }
     private val app =
-        start(
+        HirelineApp.start(
             Settings(
                 DatabaseSettings(postgres.jdbcUrl, postgres.username, postgres.password),
-                HttpSettings(port = 0),
+                HttpSettings(port = 0, heartbeatInterval = Duration.ofMillis(200)),
                 LlmSettings(
                     baseUrl = provider.baseUrl,
                     apiKey = FakeLlmProvider.API_KEY,

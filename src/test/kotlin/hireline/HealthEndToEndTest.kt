@@ -18,7 +18,7 @@ class HealthEndToEndTest {
         val postgres = pgvectorContainer()
         postgres.start()
         val app =
-            start(
+            HirelineApp.start(
                 Settings(
                     DatabaseSettings(postgres.jdbcUrl, postgres.username, postgres.password),
                     HttpSettings(port = 0),
