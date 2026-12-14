@@ -27,7 +27,7 @@ Organize `src/test/kotlin/<root>/testsupport/` into four sub-packages mirroring 
 - `testsupport/fixtures/`: `@ScenarioDsl`, `PersistentBuilder`, `TestExamples`, `RepositoryProvider`, `MemoryRepositoryProvider`, `JooqRepositoryProvider`, and minimal `ScenarioBuilder(val repositories: RepositoryProvider)`.
 - `testsupport/core/<component>/<area>/`: `<Aggregate>Builder` (plus its unsaved `fun <aggregate>` and persisted `fun ScenarioBuilder.<aggregate>` DSL entrypoints), `<Aggregate>Examples`, and `Memory<Plural>`.
 - `testsupport/platform/<capability>/`: `Fake*` capability test doubles.
-- `testsupport/testing/`: `TestPostgres`, `DbTestExtension`, `DbTest`, `ApiTest`, and the HTTP test client.
+- `testsupport/testing/`: `TestPostgres`, `DbTestExtension`, `DbTest`, `ApiTest`, `LogCapture`, and the HTTP test client.
 
 ## Fixtures: `@ScenarioDsl`, `PersistentBuilder`, `RepositoryProvider`, and `ScenarioBuilder`
 - Annotate `PersistentBuilder<T>(protected val repositories: RepositoryProvider? = null)` with `@ScenarioDsl` (`@DslMarker`) so nested child blocks get compile-time scope safety and cannot accidentally call outer parent builder methods.
@@ -59,6 +59,7 @@ Organize `src/test/kotlin/<root>/testsupport/` into four sub-packages mirroring 
 - Place all `@Test` / `@ParameterizedTest` methods at the **top** of every test class; place `@BeforeEach`/`@AfterEach`, fields, private helpers, and `companion object` at the **bottom**.
 - Separate Given, When, and Then by single blank lines with **zero comments**.
 - Use `@ParameterizedTest(name = ...)` with `Named.of(...)` for variant tables.
+- Assert logs only when logging is an explicit requirement, and always via `LogCapture`, never by redirecting `System.setErr` or `System.setOut`.
 - **Break-the-code-once check:** temporarily break the production rule your new test guards (or confirm a deliberate bug turns it red) before trusting a green run.
 - Run `./console test:fast` (target <3s, zero Docker) during iteration and `./console verify` before finishing.
 

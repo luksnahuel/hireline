@@ -72,6 +72,15 @@ class FakeLlmProvider {
         }
     }
 
+    fun willInterruptStreamAfter(vararg tokens: String) {
+        val tokenList = tokens.toList()
+        responses += { ctx ->
+            ctx.res().setContentLength(TRUNCATED_CONTENT_LENGTH)
+            val events = listOf(openingChunk()) + tokenList.map(::contentChunk)
+            streamEvents(ctx, events)
+        }
+    }
+
     fun willFailWith(status: Int, body: String = "") {
         responses += { ctx ->
             ctx.status(status).contentType("application/json").result(body)
@@ -202,6 +211,7 @@ class FakeLlmProvider {
 
     companion object {
         const val API_KEY = "test-api-key"
+        private const val TRUNCATED_CONTENT_LENGTH = 1_000_000
         private val json = Json { ignoreUnknownKeys = true }
     }
 }

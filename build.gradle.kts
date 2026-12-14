@@ -50,13 +50,14 @@ dependencies {
     jooqGenerator(libs.postgresql)
     runtimeOnly(libs.flyway.postgresql)
     implementation(libs.slf4j.api)
-    runtimeOnly(libs.slf4j.simple)
+    runtimeOnly(libs.logback.classic)
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.archunit)
+    testImplementation(libs.logback.classic)
 }
 
 jooq {

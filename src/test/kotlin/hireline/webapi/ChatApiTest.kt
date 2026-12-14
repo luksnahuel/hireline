@@ -9,6 +9,9 @@ import hireline.testsupport.core.chat.messages.userMessage
 import hireline.testsupport.platform.llm.FakeLlmProvider
 import hireline.testsupport.testing.ApiTest
 import hireline.testsupport.testing.HirelineApi
+import hireline.testsupport.testing.LogCapture
+import java.io.IOException
+import java.net.http.HttpTimeoutException
 import java.time.Instant
 import java.util.UUID
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -22,6 +25,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
+import org.slf4j.event.Level
 
 class ChatApiTest : ApiTest() {
     @Test
@@ -185,21 +189,44 @@ class ChatApiTest : ApiTest() {
 
     @ParameterizedTest(name = "{0} maps to HTTP {1} with {2}")
     @MethodSource("preFirstTokenUpstreamErrors")
-    fun `pre-first-token UpstreamError maps to gateway status without leaking provider details or API key`(
+    fun `pre-first-token UpstreamError logs diagnostics and maps to gateway status without leaking internals`(
         stageFailure: (FakeLlmProvider) -> Unit,
         expectedStatus: Int,
         expectedError: String,
+        expectedDiagnostic: String,
+        expectedCauseClass: String?,
     ) {
         val conversation = scenario.conversation()
         repeat(3) { stageFailure(provider) }
 
-        val error =
-            api.sendMessageExpectingError(conversation.id.toString(), MessageExamples.HIRING_BRIEF)
+        val (error, logs) =
+            LogCapture.capture(ErrorResponder::class) {
+                api.sendMessageExpectingError(
+                    conversation.id.toString(),
+                    MessageExamples.HIRING_BRIEF,
+                )
+            }
 
         assertEquals(expectedStatus, error.status)
         assertEquals(expectedError, error.parsed.error)
+        assertFalse(error.body.contains(expectedDiagnostic))
         assertFalse(error.body.contains(INTERNAL_PROVIDER_DETAIL))
         assertFalse(error.body.contains(FakeLlmProvider.API_KEY))
+        val warning = logs.single()
+        assertEquals(Level.WARN, warning.level)
+        assertTrue(warning.message.contains("POST"))
+        assertTrue(warning.message.contains("/conversations/${conversation.id}/messages"))
+        assertTrue(warning.message.contains(expectedError))
+        assertTrue(warning.message.contains(expectedDiagnostic))
+        if (expectedCauseClass == null) {
+            assertNull(warning.throwable)
+        } else {
+            val cause = requireNotNull(warning.throwable)
+            assertEquals(expectedCauseClass, cause.className)
+            val causeMessage = requireNotNull(cause.message)
+            assertTrue(causeMessage.contains(expectedDiagnostic))
+            assertFalse(error.body.contains(causeMessage))
+        }
         assertEquals(
             listOf(Roles.User to MessageExamples.HIRING_BRIEF),
             repositories.messages.historyOf(conversation.id).map { it.role to it.text },
@@ -207,16 +234,25 @@ class ChatApiTest : ApiTest() {
     }
 
     @Test
-    fun `provider dropping the stream mid-answer emits token then error SSE event with no done event`() {
+    fun `provider dropping the stream mid-answer logs diagnostics and emits token then error SSE event with no done event`() {
         val conversation = scenario.conversation()
         provider.willDropStreamAfter("Better engineering hires")
 
-        val stream =
-            api.sendMessageStream(conversation.id.toString(), MessageExamples.TAGLINE_PROMPT)
+        val (stream, logs) =
+            LogCapture.capture(AnswerSseStreamer::class) {
+                api.sendMessageStream(conversation.id.toString(), MessageExamples.TAGLINE_PROMPT)
+            }
 
         assertEquals(listOf("Better engineering hires"), stream.tokens)
         assertNull(stream.messageId)
         assertEquals("LlmIncompleteAnswerError", stream.error?.error)
+        val warning = logs.single()
+        assertEquals(Level.WARN, warning.level)
+        assertTrue(warning.message.contains("POST"))
+        assertTrue(warning.message.contains("/conversations/${conversation.id}/messages"))
+        assertTrue(warning.message.contains("LlmIncompleteAnswerError"))
+        assertTrue(warning.message.contains("end-of-stream marker"))
+        assertNull(warning.throwable)
         assertEquals(
             listOf(Roles.User to MessageExamples.TAGLINE_PROMPT),
             repositories.messages.historyOf(conversation.id).map { it.role to it.text },
@@ -224,16 +260,60 @@ class ChatApiTest : ApiTest() {
     }
 
     @Test
-    fun `empty provider answer emits error SSE event with no done event`() {
+    fun `provider interrupting the stream mid-answer logs the cause and emits token then redacted error SSE event`() {
+        val conversation = scenario.conversation()
+        provider.willInterruptStreamAfter("Better engineering hires")
+
+        val (stream, logs) =
+            LogCapture.capture(AnswerSseStreamer::class) {
+                api.sendMessageStream(conversation.id.toString(), MessageExamples.TAGLINE_PROMPT)
+            }
+
+        assertEquals(listOf("Better engineering hires"), stream.tokens)
+        assertNull(stream.messageId)
+        val error = requireNotNull(stream.error)
+        assertEquals("LlmIncompleteAnswerError", error.error)
+        assertEquals("The LLM provider's stream was interrupted", error.message)
+        val warning = logs.single()
+        assertEquals(Level.WARN, warning.level)
+        assertTrue(warning.message.contains("POST"))
+        assertTrue(warning.message.contains("/conversations/${conversation.id}/messages"))
+        assertTrue(warning.message.contains("LlmIncompleteAnswerError"))
+        assertTrue(warning.message.contains("The LLM provider's stream was interrupted"))
+        val cause = requireNotNull(warning.throwable)
+        assertTrue(
+            IOException::class.java.isAssignableFrom(Class.forName(cause.className)),
+            "Expected IOException cause, got ${cause.className}",
+        )
+        val causeMessage = requireNotNull(cause.message)
+        assertFalse(causeMessage.isBlank())
+        assertFalse(error.message.contains(causeMessage))
+        assertEquals(
+            listOf(Roles.User to MessageExamples.TAGLINE_PROMPT),
+            repositories.messages.historyOf(conversation.id).map { it.role to it.text },
+        )
+    }
+
+    @Test
+    fun `empty provider answer logs diagnostics and emits error SSE event with no done event`() {
         val conversation = scenario.conversation()
         provider.willAnswerEmpty()
 
-        val stream =
-            api.sendMessageStream(conversation.id.toString(), MessageExamples.TAGLINE_PROMPT)
+        val (stream, logs) =
+            LogCapture.capture(AnswerSseStreamer::class) {
+                api.sendMessageStream(conversation.id.toString(), MessageExamples.TAGLINE_PROMPT)
+            }
 
         assertEquals(emptyList<String>(), stream.tokens)
         assertNull(stream.messageId)
         assertEquals("LlmIncompleteAnswerError", stream.error?.error)
+        val warning = logs.single()
+        assertEquals(Level.WARN, warning.level)
+        assertTrue(warning.message.contains("POST"))
+        assertTrue(warning.message.contains("/conversations/${conversation.id}/messages"))
+        assertTrue(warning.message.contains("LlmIncompleteAnswerError"))
+        assertTrue(warning.message.contains("empty answer"))
+        assertNull(warning.throwable)
         assertEquals(
             listOf(Roles.User to MessageExamples.TAGLINE_PROMPT),
             repositories.messages.historyOf(conversation.id).map { it.role to it.text },
@@ -350,6 +430,8 @@ class ChatApiTest : ApiTest() {
                     ),
                     502,
                     "LlmProviderError",
+                    INTERNAL_PROVIDER_DETAIL,
+                    null,
                 ),
                 Arguments.of(
                     Named.of(
@@ -363,6 +445,8 @@ class ChatApiTest : ApiTest() {
                     ),
                     502,
                     "LlmProviderError",
+                    INTERNAL_PROVIDER_DETAIL,
+                    null,
                 ),
                 Arguments.of(
                     Named.of(
@@ -376,11 +460,15 @@ class ChatApiTest : ApiTest() {
                     ),
                     503,
                     "LlmRateLimitedError",
+                    INTERNAL_PROVIDER_DETAIL,
+                    null,
                 ),
                 Arguments.of(
                     Named.of("first-byte timeout", { p: FakeLlmProvider -> p.willTimeOut() }),
                     504,
                     "LlmTimeoutError",
+                    "request timed out",
+                    HttpTimeoutException::class.java.name,
                 ),
             )
     }

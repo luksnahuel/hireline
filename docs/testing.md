@@ -21,7 +21,7 @@ Run fast tests (`./console test:fast`, zero Docker, target <3s) during developme
 - `fixtures/`: `@ScenarioDsl`, `PersistentBuilder`, `TestExamples`, `RepositoryProvider`, `MemoryRepositoryProvider`, `JooqRepositoryProvider`, and minimal `ScenarioBuilder(val repositories: RepositoryProvider)`.
 - `core/<component>/<area>/`: `<Aggregate>Builder` (with `fun <aggregate>(...)` and `fun ScenarioBuilder.<aggregate>(...)` DSL entrypoints), `<Aggregate>Examples`, and `Memory<Plural>`.
 - `platform/<capability>/`: `Fake*` capability test doubles (`FakeChatClient`, `FakeLlmProvider`).
-- `testing/`: `TestPostgres`, `DbTestExtension`, `DbTest`, `ApiTest`, and `HirelineApi`.
+- `testing/`: `TestPostgres`, `DbTestExtension`, `DbTest`, `ApiTest`, `HirelineApi`, and `LogCapture`.
 
 ## Fixtures and `Memory*` repositories
 - Share `@ScenarioDsl`-annotated `PersistentBuilder`, `RepositoryProvider`, `<Aggregate>Builder`, `<Aggregate>Examples`, and `ScenarioBuilder` across fast use-case tests (`MemoryRepositoryProvider`), `DbTest` (`JooqRepositoryProvider`), and `ApiTest` (`JooqRepositoryProvider`). Never set up test state over HTTP when `ScenarioBuilder` can persist it directly.
@@ -41,4 +41,5 @@ Run fast tests (`./console test:fast`, zero Docker, target <3s) during developme
 - Split Given, When, and Then by blank lines with zero comments.
 - Use `@ParameterizedTest` with `Named.of(...)` for input/output variants.
 - Place a new test in an existing test file when one fits; add a new file only when none does.
+- Assert logs only when logging is an explicit requirement, and always via `LogCapture` (never `System.setErr` or `System.setOut`).
 - **Break-the-code-once check:** before trusting a new test, confirm that breaking the production behavior it guards makes the test fail.
