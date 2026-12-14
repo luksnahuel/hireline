@@ -13,7 +13,11 @@ internal class EventStreamTokens(private val body: InputStream) : TokenStream {
 
     override fun nextToken(): String? {
         while (!ended) {
-            val line = readNextLine() ?: throw LlmIncompleteAnswerError()
+            val line =
+                readNextLine()
+                    ?: throw LlmIncompleteAnswerError(
+                        "The LLM provider's stream ended before its end-of-stream marker",
+                    )
             val data = dataOf(line) ?: continue
             if (data == END_OF_STREAM) {
                 ended = true

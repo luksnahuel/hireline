@@ -234,9 +234,9 @@ class ChatApiTest : ApiTest() {
     }
 
     @Test
-    fun `provider dropping the stream mid-answer logs diagnostics and emits token then error SSE event with no done event`() {
+    fun `provider ending the stream without a done marker logs diagnostics and emits token then error SSE event with no done event`() {
         val conversation = scenario.conversation()
-        provider.willDropStreamAfter("Better engineering hires")
+        provider.willEndStreamWithoutDoneAfter("Better engineering hires")
 
         val (stream, logs) =
             LogCapture.capture(AnswerSseStreamer::class) {
@@ -260,9 +260,9 @@ class ChatApiTest : ApiTest() {
     }
 
     @Test
-    fun `provider interrupting the stream mid-answer logs the cause and emits token then redacted error SSE event`() {
+    fun `provider breaking the connection mid-answer logs the cause and emits token then redacted error SSE event`() {
         val conversation = scenario.conversation()
-        provider.willInterruptStreamAfter("Better engineering hires")
+        provider.willBreakConnectionAfter("Better engineering hires")
 
         val (stream, logs) =
             LogCapture.capture(AnswerSseStreamer::class) {

@@ -64,7 +64,7 @@ class FakeLlmProvider {
         }
     }
 
-    fun willDropStreamAfter(vararg tokens: String) {
+    fun willEndStreamWithoutDoneAfter(vararg tokens: String) {
         val tokenList = tokens.toList()
         responses += { ctx ->
             val events = listOf(openingChunk()) + tokenList.map(::contentChunk)
@@ -72,7 +72,7 @@ class FakeLlmProvider {
         }
     }
 
-    fun willInterruptStreamAfter(vararg tokens: String) {
+    fun willBreakConnectionAfter(vararg tokens: String) {
         val tokenList = tokens.toList()
         responses += { ctx ->
             ctx.res().setContentLength(TRUNCATED_CONTENT_LENGTH)

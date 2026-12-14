@@ -120,8 +120,8 @@ class ChatCompletionsClientTest {
     }
 
     @Test
-    fun `dropping the stream mid-answer throws LlmIncompleteAnswerError without retrying`() {
-        provider.willDropStreamAfter("Better engineering hires")
+    fun `ending the stream without a done marker throws LlmIncompleteAnswerError without retrying`() {
+        provider.willEndStreamWithoutDoneAfter("Better engineering hires")
         provider.willAnswer(MessageExamples.REVISED_TAGLINE)
 
         client.stream(singleUserPrompt()).use { stream ->
