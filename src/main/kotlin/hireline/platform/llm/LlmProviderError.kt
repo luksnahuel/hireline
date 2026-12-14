@@ -1,7 +1,12 @@
 package hireline.platform.llm
 
+import hireline.platform.errors.UpstreamError
+
 class LlmProviderError(val status: Int, val body: String) :
-    LlmError("The LLM provider answered $status") {
+    UpstreamError(
+        clientMessage = "The LLM provider failed",
+        message = "The LLM provider answered $status",
+    ) {
     override val isRetryable = status in SERVER_ERROR_RANGE
 
     companion object {

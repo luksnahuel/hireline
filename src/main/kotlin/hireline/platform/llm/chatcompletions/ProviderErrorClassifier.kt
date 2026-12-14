@@ -1,6 +1,6 @@
 package hireline.platform.llm.chatcompletions
 
-import hireline.platform.llm.LlmError
+import hireline.platform.errors.UpstreamError
 import hireline.platform.llm.LlmProviderError
 import hireline.platform.llm.LlmRateLimitedError
 import kotlinx.serialization.Serializable
@@ -8,7 +8,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 internal class ProviderErrorClassifier {
-    fun errorFor(status: Int, body: String): LlmError =
+    fun errorFor(status: Int, body: String): UpstreamError =
         if (status == TOO_MANY_REQUESTS && !isBillingOrQuotaError(body)) {
             LlmRateLimitedError(body)
         } else {

@@ -1,6 +1,6 @@
 package hireline.platform.llm.chatcompletions
 
-import hireline.platform.llm.LlmError
+import hireline.platform.errors.UpstreamError
 import hireline.platform.llm.LlmIncompleteAnswerError
 import hireline.platform.llm.LlmProviderError
 import hireline.platform.llm.LlmRateLimitedError
@@ -28,8 +28,8 @@ class RetryPolicyTest {
 
     @ParameterizedTest(name = "{0} retries and succeeds")
     @MethodSource("retryableErrors")
-    fun `retries retryable LLM errors sleeping for each configured wait before succeeding`(
-        error: LlmError,
+    fun `retries retryable upstream errors sleeping for each configured wait before succeeding`(
+        error: UpstreamError,
     ) {
         val slept = mutableListOf<Duration>()
         val waits = listOf(Duration.ofMillis(100), Duration.ofMillis(500))
@@ -48,7 +48,7 @@ class RetryPolicyTest {
     @ParameterizedTest(name = "{0} stops after waits are exhausted")
     @MethodSource("retryableErrors")
     fun `rethrows the final retryable error once all configured waits are exhausted`(
-        error: LlmError,
+        error: UpstreamError,
     ) {
         val slept = mutableListOf<Duration>()
         val waits = listOf(Duration.ofMillis(100), Duration.ofMillis(500))
@@ -58,7 +58,7 @@ class RetryPolicyTest {
                 listOf({ throw error }, { throw error }, { throw error }, { "unreachable" }),
             )
 
-        val thrown = assertThrows<LlmError> { policy.execute { outcomes.removeFirst()() } }
+        val thrown = assertThrows<UpstreamError> { policy.execute { outcomes.removeFirst()() } }
 
         assertSame(error, thrown)
         assertEquals(waits, slept)
@@ -66,14 +66,14 @@ class RetryPolicyTest {
 
     @ParameterizedTest(name = "{0} fails immediately")
     @MethodSource("nonRetryableErrors")
-    fun `fails immediately without sleeping or retrying on non-retryable LLM errors`(
-        error: LlmError,
+    fun `fails immediately without sleeping or retrying on non-retryable upstream errors`(
+        error: UpstreamError,
     ) {
         val slept = mutableListOf<Duration>()
         val policy = RetryPolicy(listOf(Duration.ofMillis(100), Duration.ofMillis(500)), slept::add)
         val outcomes = ArrayDeque<() -> String>(listOf({ throw error }, { "unreachable" }))
 
-        val thrown = assertThrows<LlmError> { policy.execute { outcomes.removeFirst()() } }
+        val thrown = assertThrows<UpstreamError> { policy.execute { outcomes.removeFirst()() } }
 
         assertSame(error, thrown)
         assertEquals(emptyList<Duration>(), slept)

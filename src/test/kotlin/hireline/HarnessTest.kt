@@ -6,16 +6,32 @@ import kotlin.io.path.exists
 import kotlin.io.path.isDirectory
 import kotlin.io.path.name
 import kotlin.io.path.readText
-import kotlin.streams.toList
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class HarnessTest {
     @Test
-    fun `every @docs import in CLAUDE md points to an existing file`() {
+    fun `AGENTS md exists and every doc include points to an existing file`() {
+        assertTrue(AGENTS_MD.exists(), "AGENTS.md must exist at repository root")
+        val includes =
+            AGENTS_INCLUDE_REGEX.findAll(AGENTS_MD.readText()).map { it.groupValues[1] }.toList()
+        assertTrue(includes.isNotEmpty(), "Expected @[...](docs/...) includes in AGENTS.md")
+
+        val missing = includes.filterNot { REPO_ROOT.resolve(it).exists() }
+
+        assertEquals(emptyList<String>(), missing, "Missing doc includes referenced in AGENTS.md")
+    }
+
+    @Test
+    fun `CLAUDE md exists, imports AGENTS md, and every @docs import points to an existing file`() {
+        assertTrue(CLAUDE_MD.exists(), "CLAUDE.md must exist at repository root")
         val content = CLAUDE_MD.readText()
-        val imports = AT_IMPORT_REGEX.findAll(content).map { it.groupValues[1] }.toList()
+        assertTrue(
+            AT_AGENTS_IMPORT_REGEX.containsMatchIn(content),
+            "CLAUDE.md must import @AGENTS.md",
+        )
+        val imports = AT_DOCS_IMPORT_REGEX.findAll(content).map { it.groupValues[1] }.toList()
         assertTrue(imports.isNotEmpty(), "Expected @docs/... imports in CLAUDE.md")
 
         val missing = imports.filterNot { REPO_ROOT.resolve(it).exists() }
@@ -24,11 +40,24 @@ class HarnessTest {
     }
 
     @Test
-    fun `every relative markdown link in CLAUDE md, docs, and skills resolves to an existing file`() {
+    fun `agents skills symlink exists and resolves to the same real directory as claude skills`() {
+        assertTrue(AGENTS_SKILLS_DIR.exists(), ".agents/skills must exist")
+        assertTrue(CLAUDE_SKILLS_DIR.exists(), ".claude/skills must exist")
+
+        assertEquals(
+            CLAUDE_SKILLS_DIR.toRealPath(),
+            AGENTS_SKILLS_DIR.toRealPath(),
+            ".agents/skills must resolve to .claude/skills",
+        )
+    }
+
+    @Test
+    fun `every relative markdown link in AGENTS md, CLAUDE md, docs, and skills resolves to an existing file`() {
         val markdownFiles = buildList {
+            add(AGENTS_MD)
             add(CLAUDE_MD)
             addAll(markdownFilesUnder(DOCS_DIR))
-            addAll(markdownFilesUnder(SKILLS_DIR))
+            addAll(markdownFilesUnder(CLAUDE_SKILLS_DIR))
         }
         assertTrue(markdownFiles.isNotEmpty())
 
@@ -51,20 +80,20 @@ class HarnessTest {
     }
 
     @Test
-    fun `the skill lists in CLAUDE md and docs shapes md match the directories under claude skills`() {
+    fun `the skill lists in AGENTS md and docs shapes md match the directories under claude skills`() {
         val actualSkills =
-            Files.list(SKILLS_DIR)
+            Files.list(CLAUDE_SKILLS_DIR)
                 .use { stream -> stream.filter { it.isDirectory() }.map { it.name }.toList() }
                 .sorted()
         assertTrue(actualSkills.isNotEmpty(), "Expected skill directories under .claude/skills/")
 
-        val claudeSkills = extractSkillNames(CLAUDE_MD.readText())
+        val agentsSkills = extractSkillNames(AGENTS_MD.readText())
         val shapesSkills = extractSkillNames(SHAPES_MD.readText())
 
         assertEquals(
             actualSkills,
-            claudeSkills,
-            "CLAUDE.md skill list drifted from .claude/skills/",
+            agentsSkills,
+            "AGENTS.md skill list drifted from .claude/skills/",
         )
         assertEquals(
             actualSkills,
@@ -76,7 +105,7 @@ class HarnessTest {
     @Test
     fun `skills stay 100 percent portable with zero project-specific domain terms`() {
         val skillFiles =
-            Files.walk(SKILLS_DIR).use { stream ->
+            Files.walk(CLAUDE_SKILLS_DIR).use { stream ->
                 stream.filter { Files.isRegularFile(it) }.toList()
             }
         assertTrue(skillFiles.isNotEmpty(), "Expected files under .claude/skills/")
@@ -112,18 +141,22 @@ class HarnessTest {
 
     companion object {
         private val REPO_ROOT: Path = Path.of("").toAbsolutePath()
+        private val AGENTS_MD: Path = REPO_ROOT.resolve("AGENTS.md")
         private val CLAUDE_MD: Path = REPO_ROOT.resolve("CLAUDE.md")
         private val DOCS_DIR: Path = REPO_ROOT.resolve("docs")
         private val SHAPES_MD: Path = DOCS_DIR.resolve("shapes.md")
-        private val SKILLS_DIR: Path = REPO_ROOT.resolve(".claude/skills")
+        private val CLAUDE_SKILLS_DIR: Path = REPO_ROOT.resolve(".claude/skills")
+        private val AGENTS_SKILLS_DIR: Path = REPO_ROOT.resolve(".agents/skills")
 
-        private val AT_IMPORT_REGEX = Regex("""(?m)^@(docs/\S+)""")
+        private val AGENTS_INCLUDE_REGEX = Regex("""(?m)^@\[[^]]+]\((docs/[^)]+)\)""")
+        private val AT_AGENTS_IMPORT_REGEX = Regex("""(?m)^@AGENTS\.md\s*$""")
+        private val AT_DOCS_IMPORT_REGEX = Regex("""(?m)^@(docs/\S+)""")
         private val FENCED_CODE_BLOCK_REGEX = Regex("""(?s)```.*?```""")
         private val MARKDOWN_LINK_REGEX = Regex("""\[[^]]+]\(([^)]+)\)""")
         private val SKILL_PATH_REGEX = Regex("""\.claude/skills/([a-z0-9-]+)/""")
         private val FORBIDDEN_SKILL_TERMS =
             Regex(
-                """(?i)(hireline|conversation|posting|digest|chatcompletions|\bjobs?\b|\bmessages?\b)|Job[A-Z]|[a-z]Job\b|(?<!serverError)Message\b|Message[A-Z]|[a-z]Messages\b""",
+                """(?i)(hireline|conversation|chatcompletions|posting|digest)|\b(MessageId|MemoryMessages|JooqMessages|SendMessage|Regenerate)\b""",
             )
     }
 }

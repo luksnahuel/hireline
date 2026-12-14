@@ -2,10 +2,9 @@ package hireline.webapi
 
 import hireline.core.sharedkernel.DomainError
 import hireline.core.sharedkernel.NotFoundError
-import hireline.platform.llm.LlmError
-import hireline.platform.llm.LlmIncompleteAnswerError
-import hireline.platform.llm.LlmRateLimitedError
-import hireline.platform.llm.LlmTimeoutError
+import hireline.platform.errors.UpstreamError
+import hireline.platform.errors.UpstreamRateLimitedError
+import hireline.platform.errors.UpstreamTimeoutError
 import hireline.webapi.models.ErrorResponse
 import io.javalin.config.RoutesConfig
 import io.javalin.http.Context
@@ -17,10 +16,14 @@ class ErrorResponder {
         routes.exception(DomainError::class.java) { error, ctx ->
             respond(ctx, statusOf(error), error)
         }
-        routes.exception(LlmError::class.java) { error, ctx ->
-            log.warn("LLM error on {} {}: {}", ctx.method(), ctx.path(), error.javaClass.simpleName)
-            val mapped = map(error)
-            ctx.status(mapped.status).json(mapped.response)
+        routes.exception(UpstreamError::class.java) { error, ctx ->
+            log.warn(
+                "Upstream error on {} {}: {}",
+                ctx.method(),
+                ctx.path(),
+                error.javaClass.simpleName,
+            )
+            ctx.status(statusOf(error)).json(responseOf(error))
         }
         routes.exception(InvalidBodyError::class.java) { error, ctx ->
             respond(ctx, HttpStatus.BAD_REQUEST, error)
@@ -40,7 +43,8 @@ class ErrorResponder {
         }
     }
 
-    fun responseOf(error: LlmError): ErrorResponse = map(error).response
+    fun responseOf(error: UpstreamError): ErrorResponse =
+        ErrorResponse(error = error.javaClass.simpleName, message = error.clientMessage)
 
     private fun respond(ctx: Context, status: HttpStatus, error: Exception) {
         ctx.status(status)
@@ -58,22 +62,12 @@ class ErrorResponder {
             else -> HttpStatus.BAD_REQUEST
         }
 
-    private fun map(error: LlmError): MappedLlmError {
-        val (status, message) =
-            when (error) {
-                is LlmTimeoutError ->
-                    HttpStatus.GATEWAY_TIMEOUT to "The LLM provider didn't answer in time"
-                is LlmRateLimitedError ->
-                    HttpStatus.SERVICE_UNAVAILABLE to "The LLM provider is temporarily rate limited"
-                is LlmIncompleteAnswerError ->
-                    HttpStatus.BAD_GATEWAY to
-                        (error.message ?: "The LLM provider returned an incomplete answer")
-                else -> HttpStatus.BAD_GATEWAY to "The LLM provider failed"
-            }
-        return MappedLlmError(status, ErrorResponse(error.javaClass.simpleName, message))
-    }
-
-    private class MappedLlmError(val status: HttpStatus, val response: ErrorResponse)
+    private fun statusOf(error: UpstreamError) =
+        when (error) {
+            is UpstreamTimeoutError -> HttpStatus.GATEWAY_TIMEOUT
+            is UpstreamRateLimitedError -> HttpStatus.SERVICE_UNAVAILABLE
+            else -> HttpStatus.BAD_GATEWAY
+        }
 
     private val log = LoggerFactory.getLogger(ErrorResponder::class.java)
 }

@@ -1,7 +1,7 @@
 package hireline.webapi
 
 import hireline.core.chat.app.messages.models.AnswerStream
-import hireline.platform.llm.LlmError
+import hireline.platform.errors.UpstreamError
 import hireline.webapi.models.DoneEvent
 import hireline.webapi.models.TokenEvent
 import io.javalin.http.Context
@@ -47,7 +47,7 @@ class AnswerSseStreamer(
                     send(client, writeLock, "token", Json.encodeToString(TokenEvent(token)))
                 }
             }
-        } catch (e: LlmError) {
+        } catch (e: UpstreamError) {
             streaming.set(false)
             send(
                 client,

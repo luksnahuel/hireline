@@ -1,8 +1,8 @@
 package hireline.platform.llm.chatcompletions
 
+import hireline.platform.errors.UpstreamError
 import hireline.platform.llm.ChatMessage
 import hireline.platform.llm.ChatRoles
-import hireline.platform.llm.LlmError
 import hireline.platform.llm.LlmIncompleteAnswerError
 import hireline.platform.llm.LlmProviderError
 import hireline.platform.llm.LlmRateLimitedError
@@ -65,7 +65,7 @@ class ChatCompletionsClientTest {
         provider.willAnswer(MessageExamples.REVISED_TAGLINE)
 
         val tokens =
-            client.stream(singleUserPrompt()).use { stream ->
+            retryClient.stream(singleUserPrompt()).use { stream ->
                 generateSequence { stream.nextToken() }.toList()
             }
 
@@ -76,12 +76,12 @@ class ChatCompletionsClientTest {
     @MethodSource("exhaustedTransientFailures")
     fun `three consecutive transient failures exhaust retries without consuming a fourth staged response`(
         stageFailure: (FakeLlmProvider) -> Unit,
-        expectedError: Class<out LlmError>,
+        expectedError: Class<out UpstreamError>,
     ) {
         repeat(3) { stageFailure(provider) }
         provider.willAnswer(MessageExamples.REVISED_TAGLINE)
 
-        val error = assertThrows<LlmError> { client.stream(singleUserPrompt()) }
+        val error = assertThrows<UpstreamError> { retryClient.stream(singleUserPrompt()) }
 
         assertInstanceOf(expectedError, error)
     }
@@ -139,16 +139,8 @@ class ChatCompletionsClientTest {
     @BeforeAll
     fun startProvider() {
         provider = FakeLlmProvider().apply { start() }
-        client =
-            ChatCompletionsClient(
-                LlmSettings(
-                    baseUrl = provider.baseUrl,
-                    apiKey = FakeLlmProvider.API_KEY,
-                    model = "hireline-test-model",
-                    firstByteTimeout = Duration.ofMillis(70),
-                    retryWaits = listOf(Duration.ZERO, Duration.ZERO),
-                ),
-            )
+        client = createClient(firstByteTimeout = Duration.ofSeconds(5))
+        retryClient = createClient(firstByteTimeout = Duration.ofMillis(150))
     }
 
     @BeforeEach
@@ -158,15 +150,28 @@ class ChatCompletionsClientTest {
 
     @AfterAll
     fun stopProvider() {
+        retryClient.close()
         client.close()
         provider.stop()
     }
+
+    private fun createClient(firstByteTimeout: Duration) =
+        ChatCompletionsClient(
+            LlmSettings(
+                baseUrl = provider.baseUrl,
+                apiKey = FakeLlmProvider.API_KEY,
+                model = "hireline-test-model",
+                firstByteTimeout = firstByteTimeout,
+                retryWaits = listOf(Duration.ZERO, Duration.ZERO),
+            ),
+        )
 
     private fun singleUserPrompt() =
         listOf(ChatMessage(ChatRoles.User, MessageExamples.TAGLINE_PROMPT))
 
     private lateinit var provider: FakeLlmProvider
     private lateinit var client: ChatCompletionsClient
+    private lateinit var retryClient: ChatCompletionsClient
 
     companion object {
         @JvmStatic
@@ -181,7 +186,7 @@ class ChatCompletionsClientTest {
                 ),
                 Named.of(
                     "first-byte timeout",
-                    { p: FakeLlmProvider -> p.willTimeOut(Duration.ofMillis(250)) },
+                    { p: FakeLlmProvider -> p.willTimeOut(Duration.ofSeconds(1)) },
                 ),
             )
 
@@ -204,7 +209,7 @@ class ChatCompletionsClientTest {
                 Arguments.of(
                     Named.of(
                         "first-byte timeout",
-                        { p: FakeLlmProvider -> p.willTimeOut(Duration.ofMillis(400)) },
+                        { p: FakeLlmProvider -> p.willTimeOut(Duration.ofSeconds(1)) },
                     ),
                     LlmTimeoutError::class.java,
                 ),

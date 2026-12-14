@@ -23,11 +23,12 @@ From Kamil Grzybek, "Modular Monolith: A Primer" (2019), and Herberto Graça, "E
 - `app`: the contract (commands, queries, DTOs, and return stream models) and command handlers. It imports only its own component's domain and depth-1 `platform` capability contracts (`platform/<capability>/`, excluding `Bus`) directly instead of duplicating them as component ports. Its DTOs are `@Serializable`: they're the wire models, and driving adapters don't copy them.
 - `infrastructure`: driven adapters (repositories and cross-component adapters) and pure-read query handlers. Both may use `platform` and `infrastructure.jooq.generated`.
 
-## Shared kernel
-- `core/sharedkernel` holds the base error types every component's domain extends: `DomainError` (400) and `NotFoundError` (404). `NotFoundError` extends `DomainError`, and so does every later base type. A new base type comes only when a rule needs a status the existing ones don't give.
-- Driving adapters map an error by its base type, never by a component's error class. Anything that isn't a `DomainError` is a 500.
-- The response body carries the error's class name and its message. The class name is part of the API: renaming an error class is renaming a public name.
-- It also holds `Id`, the base of every typed id: a UUID v7 made by the domain, so ids sort by creation time. A raw id that isn't a UUID is an `InvalidIdError` (400).
+## Shared kernel and platform errors
+- `core/sharedkernel` holds the base domain error types every component's domain extends: `DomainError` (400) and `NotFoundError` (404). `NotFoundError` extends `DomainError`, and so does every later base type. A new base type comes only when a rule needs a status the existing ones don't give.
+- `platform/errors` holds the base upstream failure types that platform capability errors extend: `UpstreamError` (502), `UpstreamTimeoutError` (504), and `UpstreamRateLimitedError` (503). Each `UpstreamError` carries a client-safe `clientMessage` while keeping raw provider details internal for logs.
+- Driving adapters map domain and upstream errors strictly by their base types (`core/sharedkernel` and `platform/errors`), never by a component's or capability's concrete error class. Anything else is a 500.
+- The response body carries the error's class name and its message (`clientMessage` for `UpstreamError`). The class name is part of the API: renaming an error class is renaming a public name.
+- `core/sharedkernel` also holds `Id`, the base of every typed id: a UUID v7 made by the domain, so ids sort by creation time. A raw id that isn't a UUID is an `InvalidIdError` (400).
 
 ## Commands and queries
 - A command changes state. A query only reads, and changes nothing.
@@ -38,9 +39,9 @@ From Kamil Grzybek, "Modular Monolith: A Primer" (2019), and Herberto Graça, "E
 
 ## Outside the core
 - Driving adapters live outside `core`, one top-level package each (`webapi`).
-- Driving adapters (`webapi` now; MCP and the scheduler later) send commands and queries through the bus. They import only the bus, the app layer's commands, queries and DTOs, the shared kernel's error types, and depth-1 `platform` error types (`platform/<capability>/` exceptions) so they can translate upstream failures into protocol responses. They never import `domain`, `infrastructure`, or concrete provider sub-packages (`platform/<capability>/<provider>/`).
+- Driving adapters (`webapi` now; MCP and the scheduler later) send commands and queries through the bus. They import only `platform/bus`, `platform/errors` (`UpstreamError` hierarchy), the app layer's commands, queries and DTOs, and `core/sharedkernel`'s `DomainError` types. They never import `domain`, `infrastructure`, `platform/llm`, or any concrete capability or provider sub-package.
 - Commands, queries and their results carry only primitives and DTOs made of primitives. A command's result may also be a stream of primitives that the caller reads and closes. No domain type crosses the entry point except an error that extends `DomainError`, thrown through it. Handlers turn primitives into value objects, so validation runs in the core the same way for every caller.
-- `platform`: reusable, business-agnostic technical capabilities (`bus/`, `time/`, `llm/`). Every capability puts its contract at depth-1 (`platform/<capability>/`, which `core/*/app` may import, excluding `Bus`) and concrete provider implementations in a sub-package (`platform/<capability>/<provider>/`, wired only by `HirelineApp`). It imports no component, no driving adapter, no `startup`, and no generated jOOQ classes.
+- `platform`: reusable, business-agnostic technical capabilities (`bus/`, `errors/`, `time/`, `llm/`). Every capability puts its contract at depth-1 (`platform/<capability>/`, which `core/*/app` may import, excluding `Bus`) and concrete provider implementations in a sub-package (`platform/<capability>/<provider>/`, wired only by `HirelineApp`). It imports no component, no driving adapter, no `startup`, and no generated jOOQ classes.
 - `startup`: process boot wiring (env settings, DB pool, retry, migrations) used only by `HirelineApp` and `Main.kt` (and test bootstrap). It depends only on `startup`, `platform`, and libraries.
 - `infrastructure.jooq.generated`: hireline's generated jOOQ table and record classes, used only by `core/*/infrastructure`.
 - `HirelineApp.kt` and `Main.kt`: the composition root, the only place that imports everything. `HirelineApp.wireBus(...)` registers every handler explicitly, one line per handler: no annotations, no classpath scanning.

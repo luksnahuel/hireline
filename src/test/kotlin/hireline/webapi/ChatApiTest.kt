@@ -181,8 +181,8 @@ class ChatApiTest : ApiTest() {
     }
 
     @ParameterizedTest(name = "{0} maps to HTTP {1} with {2}")
-    @MethodSource("preFirstTokenLlmErrors")
-    fun `pre-first-token LlmError maps to gateway status without leaking provider details or API key`(
+    @MethodSource("preFirstTokenUpstreamErrors")
+    fun `pre-first-token UpstreamError maps to gateway status without leaking provider details or API key`(
         stageFailure: (FakeLlmProvider) -> Unit,
         expectedStatus: Int,
         expectedError: String,
@@ -333,7 +333,7 @@ class ChatApiTest : ApiTest() {
             )
 
         @JvmStatic
-        fun preFirstTokenLlmErrors() =
+        fun preFirstTokenUpstreamErrors() =
             listOf(
                 Arguments.of(
                     Named.of(

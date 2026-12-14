@@ -1,8 +1,8 @@
 package hireline.testsupport
 
+import hireline.platform.errors.UpstreamError
 import hireline.platform.llm.ChatClient
 import hireline.platform.llm.ChatMessage
-import hireline.platform.llm.LlmError
 import hireline.platform.llm.LlmIncompleteAnswerError
 import hireline.platform.llm.TokenStream
 
@@ -25,13 +25,13 @@ class FakeChatClient : ChatClient {
         responses.addLast { FakeTokenStream(tokenList).also(openedStreams::add) }
     }
 
-    fun willFail(error: LlmError) {
+    fun willFail(error: UpstreamError) {
         responses.addLast { throw error }
     }
 
     fun willFailMidStream(
         vararg tokensBeforeFailure: String,
-        error: LlmError = LlmIncompleteAnswerError(),
+        error: UpstreamError = LlmIncompleteAnswerError(),
     ) {
         val tokenList = tokensBeforeFailure.toList()
         responses.addLast {
@@ -55,7 +55,7 @@ class FakeChatClient : ChatClient {
 
     private class FakeTokenStream(
         tokens: List<String>,
-        private val failureAfterTokens: LlmError? = null,
+        private val failureAfterTokens: UpstreamError? = null,
     ) : TokenStream {
         private val iterator = tokens.iterator()
         var closed = false
