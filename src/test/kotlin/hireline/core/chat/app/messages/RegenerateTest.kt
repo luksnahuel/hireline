@@ -170,12 +170,8 @@ class RegenerateTest {
     }
 
     @BeforeEach
-    fun setUp() {
+    fun stopClock() {
         Clock.stoppedAt(ConversationExamples.DEFAULT_CREATED_AT)
-        repositories = MemoryRepositoryProvider()
-        scenario = ScenarioBuilder(repositories)
-        chatClient = FakeChatClient()
-        handler = Regenerate.Handler(repositories.conversations, repositories.messages, chatClient)
     }
 
     @AfterEach
@@ -187,8 +183,9 @@ class RegenerateTest {
         generateSequence { it.nextToken() }.toList()
     }
 
-    private lateinit var repositories: RepositoryProvider
-    private lateinit var scenario: ScenarioBuilder
-    private lateinit var chatClient: FakeChatClient
-    private lateinit var handler: Regenerate.Handler
+    private val repositories: RepositoryProvider = MemoryRepositoryProvider()
+    private val scenario = ScenarioBuilder(repositories)
+    private val chatClient = FakeChatClient()
+    private val handler =
+        Regenerate.Handler(repositories.conversations, repositories.messages, chatClient)
 }

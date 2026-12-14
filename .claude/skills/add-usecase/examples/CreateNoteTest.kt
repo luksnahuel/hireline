@@ -4,9 +4,11 @@ import com.example.core.notes.domain.notes.EmptyNoteError
 import com.example.core.notes.domain.notes.NoteId
 import com.example.core.sharedkernel.InvalidIdError
 import com.example.platform.time.Clock
-import com.example.testsupport.MemoryNoteRepositories
-import com.example.testsupport.NoteExamples
-import com.example.testsupport.ScenarioBuilder
+import com.example.testsupport.core.notes.notebooks.notebook
+import com.example.testsupport.core.notes.notes.NoteExamples
+import com.example.testsupport.fixtures.MemoryRepositoryProvider
+import com.example.testsupport.fixtures.RepositoryProvider
+import com.example.testsupport.fixtures.ScenarioBuilder
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -44,11 +46,8 @@ class CreateNoteTest {
     }
 
     @BeforeEach
-    fun setUp() {
+    fun stopClock() {
         Clock.stoppedAt(NoteExamples.DEFAULT_CREATED_AT)
-        repositories = MemoryNoteRepositories()
-        scenario = ScenarioBuilder(repositories)
-        handler = CreateNote.Handler(repositories.notes)
     }
 
     @AfterEach
@@ -56,7 +55,7 @@ class CreateNoteTest {
         Clock.live()
     }
 
-    private lateinit var repositories: MemoryNoteRepositories
-    private lateinit var scenario: ScenarioBuilder
-    private lateinit var handler: CreateNote.Handler
+    private val repositories: RepositoryProvider = MemoryRepositoryProvider()
+    private val scenario = ScenarioBuilder(repositories)
+    private val handler = CreateNote.Handler(repositories.notes)
 }

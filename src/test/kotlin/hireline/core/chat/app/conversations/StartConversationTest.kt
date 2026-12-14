@@ -30,10 +30,8 @@ class StartConversationTest {
     }
 
     @BeforeEach
-    fun setUp() {
+    fun stopClock() {
         Clock.stoppedAt(ConversationExamples.DEFAULT_CREATED_AT)
-        repositories = MemoryRepositoryProvider()
-        handler = StartConversation.Handler(repositories.conversations)
     }
 
     @AfterEach
@@ -41,6 +39,6 @@ class StartConversationTest {
         Clock.live()
     }
 
-    private lateinit var repositories: RepositoryProvider
-    private lateinit var handler: StartConversation.Handler
+    private val repositories: RepositoryProvider = MemoryRepositoryProvider()
+    private val handler = StartConversation.Handler(repositories.conversations)
 }

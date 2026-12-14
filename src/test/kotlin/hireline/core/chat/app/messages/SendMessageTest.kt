@@ -194,12 +194,8 @@ class SendMessageTest {
     }
 
     @BeforeEach
-    fun setUp() {
+    fun stopClock() {
         Clock.stoppedAt(ConversationExamples.DEFAULT_CREATED_AT)
-        repositories = MemoryRepositoryProvider()
-        scenario = ScenarioBuilder(repositories)
-        chatClient = FakeChatClient()
-        handler = SendMessage.Handler(repositories.messages, chatClient)
     }
 
     @AfterEach
@@ -211,10 +207,10 @@ class SendMessageTest {
         generateSequence { it.nextToken() }.toList()
     }
 
-    private lateinit var repositories: RepositoryProvider
-    private lateinit var scenario: ScenarioBuilder
-    private lateinit var chatClient: FakeChatClient
-    private lateinit var handler: SendMessage.Handler
+    private val repositories: RepositoryProvider = MemoryRepositoryProvider()
+    private val scenario = ScenarioBuilder(repositories)
+    private val chatClient = FakeChatClient()
+    private val handler = SendMessage.Handler(repositories.messages, chatClient)
 
     companion object {
         @JvmStatic
