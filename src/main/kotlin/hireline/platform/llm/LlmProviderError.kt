@@ -1,6 +1,7 @@
 package hireline.platform.llm
 
 import hireline.platform.errors.UpstreamError
+import hireline.platform.upstream.ProviderErrorMessage
 
 class LlmProviderError(val status: Int, val body: String) :
     UpstreamError(

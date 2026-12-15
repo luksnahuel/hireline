@@ -1,10 +1,10 @@
-package hireline.platform.llm.chatcompletions
+package hireline.platform.upstream
 
 import hireline.platform.errors.UpstreamError
 import java.time.Duration
 import org.slf4j.LoggerFactory
 
-internal class RetryPolicy(
+class RetryPolicy(
     private val waits: List<Duration>,
     private val sleep: (Duration) -> Unit = { wait ->
         val millis = wait.toMillis()
@@ -18,7 +18,7 @@ internal class RetryPolicy(
             } catch (e: UpstreamError) {
                 if (!e.isRetryable) throw e
                 log.warn(
-                    "LLM request failed with {}, retrying in {} ms",
+                    "Upstream request failed with {}, retrying in {} ms",
                     e.javaClass.simpleName,
                     wait.toMillis(),
                 )

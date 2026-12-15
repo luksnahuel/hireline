@@ -1,4 +1,4 @@
-package hireline.platform.llm.chatcompletions
+package hireline.platform.upstream
 
 import hireline.platform.errors.UpstreamError
 import hireline.platform.llm.LlmIncompleteAnswerError

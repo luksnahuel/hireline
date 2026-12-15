@@ -1,6 +1,7 @@
 package hireline.platform.llm
 
 import hireline.platform.errors.UpstreamRateLimitedError
+import hireline.platform.upstream.ProviderErrorMessage
 
 class LlmRateLimitedError(val body: String = "") :
     UpstreamRateLimitedError(

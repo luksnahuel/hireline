@@ -4,6 +4,7 @@ import hireline.platform.llm.ChatClient
 import hireline.platform.llm.ChatMessage
 import hireline.platform.llm.LlmTimeoutError
 import hireline.platform.llm.TokenStream
+import hireline.platform.upstream.RetryPolicy
 import java.io.InputStream
 import java.net.URI
 import java.net.http.HttpClient

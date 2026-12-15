@@ -1,6 +1,6 @@
-package hireline.platform.llm
+package hireline.platform.upstream
 
-internal class ProviderErrorMessage(private val summary: String, private val body: String) {
+class ProviderErrorMessage(private val summary: String, private val body: String) {
     fun format(): String {
         val snippet = snippetOf(body) ?: return summary
         return "$summary: $snippet"
