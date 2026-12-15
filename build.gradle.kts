@@ -75,6 +75,13 @@ jooq {
                         name = "org.jooq.meta.postgres.PostgresDatabase"
                         inputSchema = "public"
                         excludes = "flyway_schema_history"
+                        forcedTypes {
+                            forcedType {
+                                userType = "hireline.platform.embeddings.Embedding"
+                                binding = "hireline.platform.embeddings.jooq.EmbeddingBinding"
+                                includeTypes = "(?i:(public\\.)?vector(\\(\\d+\\))?)"
+                            }
+                        }
                     }
                     generate { isRoutines = false }
                     target {

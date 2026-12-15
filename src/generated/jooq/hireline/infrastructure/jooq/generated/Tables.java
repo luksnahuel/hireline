@@ -6,6 +6,8 @@ package hireline.infrastructure.jooq.generated;
 
 import hireline.infrastructure.jooq.generated.tables.Conversations;
 import hireline.infrastructure.jooq.generated.tables.Messages;
+import hireline.infrastructure.jooq.generated.tables.PostingChunks;
+import hireline.infrastructure.jooq.generated.tables.Postings;
 
 
 /**
@@ -23,4 +25,14 @@ public class Tables {
      * The table <code>public.messages</code>.
      */
     public static final Messages MESSAGES = Messages.MESSAGES;
+
+    /**
+     * The table <code>public.posting_chunks</code>.
+     */
+    public static final PostingChunks POSTING_CHUNKS = PostingChunks.POSTING_CHUNKS;
+
+    /**
+     * The table <code>public.postings</code>.
+     */
+    public static final Postings POSTINGS = Postings.POSTINGS;
 }

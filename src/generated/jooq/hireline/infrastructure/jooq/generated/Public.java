@@ -6,6 +6,8 @@ package hireline.infrastructure.jooq.generated;
 
 import hireline.infrastructure.jooq.generated.tables.Conversations;
 import hireline.infrastructure.jooq.generated.tables.Messages;
+import hireline.infrastructure.jooq.generated.tables.PostingChunks;
+import hireline.infrastructure.jooq.generated.tables.Postings;
 
 import java.util.Arrays;
 import java.util.List;
@@ -40,6 +42,16 @@ public class Public extends SchemaImpl {
     public final Messages MESSAGES = Messages.MESSAGES;
 
     /**
+     * The table <code>public.posting_chunks</code>.
+     */
+    public final PostingChunks POSTING_CHUNKS = PostingChunks.POSTING_CHUNKS;
+
+    /**
+     * The table <code>public.postings</code>.
+     */
+    public final Postings POSTINGS = Postings.POSTINGS;
+
+    /**
      * No further instances allowed
      */
     private Public() {
@@ -56,7 +68,9 @@ public class Public extends SchemaImpl {
     public final List<Table<?>> getTables() {
         return Arrays.asList(
             Conversations.CONVERSATIONS,
-            Messages.MESSAGES
+            Messages.MESSAGES,
+            PostingChunks.POSTING_CHUNKS,
+            Postings.POSTINGS
         );
     }
 }

@@ -13,7 +13,7 @@ From Kamil Grzybek, "Modular Monolith: A Primer" (2019), and Herberto Graça, "E
 - **A component never changes data it doesn't own.**
 
 ## Components
-- Only `chat` exists now. A component is created when its first code lands.
+- `chat` and `postings` exist now. A component is created when its first code lands.
 - Packages by component: `core/<component>/{domain,app,infrastructure}`.
 - A component reaches another only through that component's contract: its app-layer commands, queries and DTOs. Only the component's `infrastructure` imports them, in an adapter that implements a port the component owns. A component never imports another's `domain` or `infrastructure`.
 - A component writes only its own tables.
@@ -41,7 +41,7 @@ From Kamil Grzybek, "Modular Monolith: A Primer" (2019), and Herberto Graça, "E
 - Driving adapters live outside `core`, one top-level package each (`webapi`).
 - Driving adapters (`webapi` now; MCP and the scheduler later) send commands and queries through the bus. They import only `platform/bus`, `platform/errors` (`UpstreamError` hierarchy), the app layer's commands, queries and DTOs, and `core/sharedkernel`'s `DomainError` types. They never import `domain`, `infrastructure`, `platform/llm`, or any concrete capability or provider sub-package.
 - Commands, queries and their results carry only primitives and DTOs made of primitives. A command's result may also be a stream of primitives that the caller reads and closes. No domain type crosses the entry point except an error that extends `DomainError`, thrown through it. Handlers turn primitives into value objects, so validation runs in the core the same way for every caller.
-- `platform`: reusable, business-agnostic technical capabilities (`bus/`, `errors/`, `upstream/`, `time/`, `llm/`). `errors/` holds only the upstream error hierarchy that driving adapters map; `upstream/` holds the shared retry policy and provider-error helpers that provider clients use. Every capability puts its contract at depth-1 (`platform/<capability>/`, which `core/*/app` may import, excluding `Bus`) and concrete provider implementations in a sub-package (`platform/<capability>/<provider>/`, wired only by `HirelineApp`). It imports no component, no driving adapter, no `startup`, and no generated jOOQ classes.
+- `platform`: reusable, business-agnostic technical capabilities (`bus/`, `errors/`, `upstream/`, `time/`, `llm/`, `embeddings/`). `errors/` holds only the upstream error hierarchy that driving adapters map; `upstream/` holds the shared retry policy and provider-error helpers that provider clients use. Every capability puts its contract at depth-1 (`platform/<capability>/`, which `core/*/app` may import, excluding `Bus`) and concrete provider implementations in a sub-package (`platform/<capability>/<provider>/`, wired only by `HirelineApp`). It imports no component, no driving adapter, no `startup`, and no generated jOOQ classes.
 - `startup`: process boot wiring (env settings, DB pool, retry, migrations) used only by `HirelineApp` and `Main.kt` (and test bootstrap). It depends only on `startup`, `platform`, and libraries.
 - `infrastructure.jooq.generated`: hireline's generated jOOQ table and record classes, used only by `core/*/infrastructure`.
 - `HirelineApp.kt` and `Main.kt`: the composition root, the only place that imports everything. `HirelineApp.wireBus(...)` registers every handler explicitly, one line per handler: no annotations, no classpath scanning.

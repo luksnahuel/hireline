@@ -21,9 +21,9 @@ Recipes for recurring tasks live in `.claude/skills/` (also exposed via `.agents
 
 ## Package layout (`src/main/kotlin/hireline`)
 - `Main.kt` and `HirelineApp.kt`: minimal `main()` entrypoint and the composition root
-- `core/<component>/{domain,app,infrastructure}`: one package per component, created when its first code lands. Only `chat` has code
+- `core/<component>/{domain,app,infrastructure}`: one package per component, created when its first code lands (`chat`, `postings`)
 - `core/sharedkernel`: base domain error types (`DomainError`, `NotFoundError`) and typed `Id`
-- `platform`: reusable technical capabilities (`bus/`, `errors/`, `upstream/`, `time/`, `llm/`), with framework-free contracts at depth-1 (`platform/errors` holds `UpstreamError`, `UpstreamTimeoutError`, and `UpstreamRateLimitedError` mapped by driving adapters; `platform/upstream` holds the shared retry policy and provider-error helpers used by provider clients) and concrete provider implementations in sub-packages
+- `platform`: reusable technical capabilities (`bus/`, `errors/`, `upstream/`, `time/`, `llm/`, `embeddings/`), with framework-free contracts at depth-1 (`platform/errors` holds `UpstreamError`, `UpstreamTimeoutError`, and `UpstreamRateLimitedError` mapped by driving adapters; `platform/upstream` holds the shared retry policy and provider-error helpers used by provider clients) and concrete provider implementations in sub-packages
 - `startup`: process boot wiring (env settings, DB pool, retry, migrations), used only by `HirelineApp` and test bootstrap
 - `webapi`: `WebApp`, `ErrorResponder`, controllers, protocol streamers, and wire models
 - Migrations: `src/main/resources/db/migration`

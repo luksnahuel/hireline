@@ -1,0 +1,313 @@
+package hireline.core.postings.domain.postings
+
+import hireline.platform.time.Clock
+import hireline.testsupport.core.postings.postings.PostingExamples
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Named
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
+
+class PostingTest {
+    @Test
+    fun `creating a posting assigns an id, captures the stopped clock, and keeps all fields`() {
+        Clock.stoppedAt(PostingExamples.INGESTED_AT)
+
+        val posting =
+            Posting.create(
+                source = PostingExamples.SOURCE_GETONBOARD,
+                externalId = PostingExamples.EXTERNAL_ID_KOTLIN,
+                title = PostingExamples.TITLE_KOTLIN,
+                company = PostingExamples.COMPANY_ACME,
+                publicUrl = PostingExamples.URL_KOTLIN,
+                description = PostingExamples.DESCRIPTION_KOTLIN,
+                remote = true,
+                remoteModality = "fully_remote",
+                countries = listOf("AR", "CL", "UY"),
+                lang = "en",
+                seniority = "senior",
+                modality = "full_time",
+                tags = listOf("kotlin", "postgresql"),
+                minSalary = 5500,
+                maxSalary = 7500,
+                publishedAt = PostingExamples.PUBLISHED_AT,
+                contentHash = PostingExamples.HASH_V1,
+            )
+
+        assertEquals(PostingExamples.SOURCE_GETONBOARD, posting.source)
+        assertEquals(PostingExamples.EXTERNAL_ID_KOTLIN, posting.externalId)
+        assertEquals(PostingExamples.TITLE_KOTLIN, posting.title)
+        assertEquals(PostingExamples.COMPANY_ACME, posting.company)
+        assertEquals(PostingExamples.URL_KOTLIN, posting.publicUrl)
+        assertEquals(PostingExamples.DESCRIPTION_KOTLIN, posting.description)
+        assertTrue(posting.remote)
+        assertEquals("fully_remote", posting.remoteModality)
+        assertEquals(listOf("AR", "CL", "UY"), posting.countries)
+        assertEquals("en", posting.lang)
+        assertEquals("senior", posting.seniority)
+        assertEquals("full_time", posting.modality)
+        assertEquals(listOf("kotlin", "postgresql"), posting.tags)
+        assertEquals(5500, posting.minSalary)
+        assertEquals(7500, posting.maxSalary)
+        assertEquals(PostingExamples.PUBLISHED_AT, posting.publishedAt)
+        assertEquals(PostingExamples.HASH_V1, posting.contentHash)
+        assertEquals(PostingExamples.INGESTED_AT, posting.ingestedAt)
+        assertEquals(PostingExamples.INGESTED_AT, posting.updatedAt)
+    }
+
+    @ParameterizedTest(name = "rejects blank {0}")
+    @MethodSource("blankRequiredFields")
+    fun `rejects postings with a blank required field naming the field`(
+        fieldName: String,
+        createWithBlank: () -> Posting,
+    ) {
+        val error = assertThrows<InvalidPostingError> { createWithBlank() }
+
+        assertTrue(error.message.contains(fieldName), "Expected '$fieldName' in: ${error.message}")
+    }
+
+    @Test
+    fun `updateFrom with a changed contentHash returns true, updates fields and updatedAt, and preserves id and ingestedAt`() {
+        Clock.stoppedAt(PostingExamples.INGESTED_AT)
+        val existing = createKotlinPosting()
+        val originalId = existing.id
+        Clock.stoppedAt(PostingExamples.UPDATED_AT)
+        val fetched =
+            createKotlinPosting(
+                title = PostingExamples.TITLE_UPDATED,
+                description = PostingExamples.DESCRIPTION_UPDATED,
+                tags = listOf("kotlin", "postgresql", "payments"),
+                contentHash = PostingExamples.HASH_V2,
+            )
+
+        val changed = existing.updateFrom(fetched)
+
+        assertTrue(changed)
+        assertEquals(originalId, existing.id)
+        assertEquals(PostingExamples.INGESTED_AT, existing.ingestedAt)
+        assertEquals(PostingExamples.UPDATED_AT, existing.updatedAt)
+        assertEquals(PostingExamples.TITLE_UPDATED, existing.title)
+        assertEquals(PostingExamples.DESCRIPTION_UPDATED, existing.description)
+        assertEquals(listOf("kotlin", "postgresql", "payments"), existing.tags)
+        assertEquals(PostingExamples.HASH_V2, existing.contentHash)
+    }
+
+    @Test
+    fun `updateFrom with the same contentHash returns false while updating metadata and updatedAt`() {
+        Clock.stoppedAt(PostingExamples.INGESTED_AT)
+        val existing = createKotlinPosting(tags = listOf("kotlin"))
+        Clock.stoppedAt(PostingExamples.UPDATED_AT)
+        val fetched =
+            createKotlinPosting(
+                tags = listOf("kotlin", "postgresql", "fintech"),
+                contentHash = PostingExamples.HASH_V1,
+            )
+
+        val changed = existing.updateFrom(fetched)
+
+        assertFalse(changed)
+        assertEquals(listOf("kotlin", "postgresql", "fintech"), existing.tags)
+        assertEquals(PostingExamples.INGESTED_AT, existing.ingestedAt)
+        assertEquals(PostingExamples.UPDATED_AT, existing.updatedAt)
+    }
+
+    @Test
+    fun `updateFrom rejects a posting from a different source or externalId without mutating state`() {
+        Clock.stoppedAt(PostingExamples.INGESTED_AT)
+        val existing = createKotlinPosting()
+        Clock.stoppedAt(PostingExamples.UPDATED_AT)
+        val foreign =
+            createKotlinPosting(
+                source = PostingExamples.SOURCE_LINKEDIN,
+                title = PostingExamples.TITLE_UPDATED,
+                contentHash = PostingExamples.HASH_V2,
+            )
+
+        assertThrows<InvalidPostingError> { existing.updateFrom(foreign) }
+
+        assertEquals(PostingExamples.TITLE_KOTLIN, existing.title)
+        assertEquals(PostingExamples.HASH_V1, existing.contentHash)
+        assertEquals(PostingExamples.INGESTED_AT, existing.updatedAt)
+    }
+
+    @Test
+    fun `postings are equal when they share the same id regardless of mutable fields`() {
+        val original = createKotlinPosting()
+        val sameIdDifferentTitle =
+            Posting.from(original.snapshot().copy(title = PostingExamples.TITLE_UPDATED))
+        val differentId = createKotlinPosting()
+
+        assertEquals(original, sameIdDifferentTitle)
+        assertEquals(original.hashCode(), sameIdDifferentTitle.hashCode())
+        assertNotEquals(original, differentId)
+    }
+
+    @Test
+    fun `reconstituting a posting from a snapshot produces the exact same snapshot`() {
+        Clock.stoppedAt(PostingExamples.INGESTED_AT)
+        val original = createKotlinPosting()
+
+        val restored = Posting.from(original.snapshot())
+
+        assertEquals(original.snapshot(), restored.snapshot())
+    }
+
+    @Test
+    fun `validateOwnedChunks rejects chunks belonging to a different posting`() {
+        val posting = createKotlinPosting()
+        val foreignChunk =
+            PostingChunk.create(
+                postingId = PostingId(),
+                chunkIndex = 0,
+                content = PostingExamples.CHUNK_ABOUT,
+                embeddingModel = PostingExamples.EMBEDDING_MODEL,
+                embedding = PostingExamples.vector1024(),
+            )
+
+        assertThrows<InvalidPostingError> { posting.validateOwnedChunks(listOf(foreignChunk)) }
+    }
+
+    @Test
+    fun `validateOwnedChunks rejects duplicate chunk indices`() {
+        val posting = createKotlinPosting()
+        val first =
+            PostingChunk.create(
+                postingId = posting.id,
+                chunkIndex = 0,
+                content = PostingExamples.CHUNK_ABOUT,
+                embeddingModel = PostingExamples.EMBEDDING_MODEL,
+                embedding = PostingExamples.vector1024(1),
+            )
+        val duplicateIndex =
+            PostingChunk.create(
+                postingId = posting.id,
+                chunkIndex = 0,
+                content = PostingExamples.CHUNK_REQUIREMENTS,
+                embeddingModel = PostingExamples.EMBEDDING_MODEL,
+                embedding = PostingExamples.vector1024(2),
+            )
+
+        assertThrows<InvalidPostingError> {
+            posting.validateOwnedChunks(listOf(first, duplicateIndex))
+        }
+    }
+
+    @ParameterizedTest(name = "rejects chunk with {0}")
+    @MethodSource("invalidChunkCases")
+    fun `PostingChunk rejects negative index, blank content, or blank embeddingModel`(
+        createInvalidChunk: () -> PostingChunk,
+    ) {
+        assertThrows<InvalidPostingError> { createInvalidChunk() }
+    }
+
+    @AfterEach
+    fun resetClock() {
+        Clock.live()
+    }
+
+    companion object {
+        private fun createKotlinPosting(
+            source: String = PostingExamples.SOURCE_GETONBOARD,
+            externalId: String = PostingExamples.EXTERNAL_ID_KOTLIN,
+            title: String = PostingExamples.TITLE_KOTLIN,
+            company: String = PostingExamples.COMPANY_ACME,
+            publicUrl: String = PostingExamples.URL_KOTLIN,
+            description: String = PostingExamples.DESCRIPTION_KOTLIN,
+            tags: List<String> = listOf("kotlin", "postgresql"),
+            contentHash: String = PostingExamples.HASH_V1,
+        ) =
+            Posting.create(
+                source = source,
+                externalId = externalId,
+                title = title,
+                company = company,
+                publicUrl = publicUrl,
+                description = description,
+                remote = true,
+                remoteModality = "fully_remote",
+                countries = listOf("AR", "CL"),
+                lang = "en",
+                seniority = "senior",
+                modality = "full_time",
+                tags = tags,
+                minSalary = 5500,
+                maxSalary = 7500,
+                publishedAt = PostingExamples.PUBLISHED_AT,
+                contentHash = contentHash,
+            )
+
+        @JvmStatic
+        fun blankRequiredFields(): List<Arguments> =
+            listOf(
+                Arguments.of(
+                    "source",
+                    Named.of("source") { createKotlinPosting(source = "   ") },
+                ),
+                Arguments.of(
+                    "externalId",
+                    Named.of("externalId") { createKotlinPosting(externalId = "") },
+                ),
+                Arguments.of(
+                    "title",
+                    Named.of("title") { createKotlinPosting(title = "\t\n") },
+                ),
+                Arguments.of(
+                    "company",
+                    Named.of("company") { createKotlinPosting(company = " ") },
+                ),
+                Arguments.of(
+                    "publicUrl",
+                    Named.of("publicUrl") { createKotlinPosting(publicUrl = "") },
+                ),
+                Arguments.of(
+                    "description",
+                    Named.of("description") { createKotlinPosting(description = "  \n ") },
+                ),
+                Arguments.of(
+                    "contentHash",
+                    Named.of("contentHash") { createKotlinPosting(contentHash = "") },
+                ),
+            )
+
+        @JvmStatic
+        fun invalidChunkCases(): List<Named<() -> PostingChunk>> {
+            val postingId = PostingId()
+            val embedding = PostingExamples.vector1024()
+            return listOf(
+                Named.of("negative chunkIndex") {
+                    PostingChunk.create(
+                        postingId = postingId,
+                        chunkIndex = -1,
+                        content = PostingExamples.CHUNK_ABOUT,
+                        embeddingModel = PostingExamples.EMBEDDING_MODEL,
+                        embedding = embedding,
+                    )
+                },
+                Named.of("blank content") {
+                    PostingChunk.create(
+                        postingId = postingId,
+                        chunkIndex = 0,
+                        content = "  \n\t ",
+                        embeddingModel = PostingExamples.EMBEDDING_MODEL,
+                        embedding = embedding,
+                    )
+                },
+                Named.of("blank embeddingModel") {
+                    PostingChunk.create(
+                        postingId = postingId,
+                        chunkIndex = 0,
+                        content = PostingExamples.CHUNK_ABOUT,
+                        embeddingModel = "   ",
+                        embedding = embedding,
+                    )
+                },
+            )
+        }
+    }
+}

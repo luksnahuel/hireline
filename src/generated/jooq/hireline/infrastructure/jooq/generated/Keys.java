@@ -6,8 +6,12 @@ package hireline.infrastructure.jooq.generated;
 
 import hireline.infrastructure.jooq.generated.tables.Conversations;
 import hireline.infrastructure.jooq.generated.tables.Messages;
+import hireline.infrastructure.jooq.generated.tables.PostingChunks;
+import hireline.infrastructure.jooq.generated.tables.Postings;
 import hireline.infrastructure.jooq.generated.tables.records.ConversationsRecord;
 import hireline.infrastructure.jooq.generated.tables.records.MessagesRecord;
+import hireline.infrastructure.jooq.generated.tables.records.PostingChunksRecord;
+import hireline.infrastructure.jooq.generated.tables.records.PostingsRecord;
 
 import org.jooq.ForeignKey;
 import org.jooq.TableField;
@@ -30,10 +34,15 @@ public class Keys {
 
     public static final UniqueKey<ConversationsRecord> CONVERSATIONS_PKEY = Internal.createUniqueKey(Conversations.CONVERSATIONS, DSL.name("conversations_pkey"), new TableField[] { Conversations.CONVERSATIONS.ID }, true);
     public static final UniqueKey<MessagesRecord> MESSAGES_PKEY = Internal.createUniqueKey(Messages.MESSAGES, DSL.name("messages_pkey"), new TableField[] { Messages.MESSAGES.ID }, true);
+    public static final UniqueKey<PostingChunksRecord> POSTING_CHUNKS_PKEY = Internal.createUniqueKey(PostingChunks.POSTING_CHUNKS, DSL.name("posting_chunks_pkey"), new TableField[] { PostingChunks.POSTING_CHUNKS.ID }, true);
+    public static final UniqueKey<PostingChunksRecord> POSTING_CHUNKS_POSTING_ID_CHUNK_INDEX_KEY = Internal.createUniqueKey(PostingChunks.POSTING_CHUNKS, DSL.name("posting_chunks_posting_id_chunk_index_key"), new TableField[] { PostingChunks.POSTING_CHUNKS.POSTING_ID, PostingChunks.POSTING_CHUNKS.CHUNK_INDEX }, true);
+    public static final UniqueKey<PostingsRecord> POSTINGS_PKEY = Internal.createUniqueKey(Postings.POSTINGS, DSL.name("postings_pkey"), new TableField[] { Postings.POSTINGS.ID }, true);
+    public static final UniqueKey<PostingsRecord> POSTINGS_SOURCE_EXTERNAL_ID_KEY = Internal.createUniqueKey(Postings.POSTINGS, DSL.name("postings_source_external_id_key"), new TableField[] { Postings.POSTINGS.SOURCE, Postings.POSTINGS.EXTERNAL_ID }, true);
 
     // -------------------------------------------------------------------------
     // FOREIGN KEY definitions
     // -------------------------------------------------------------------------
 
     public static final ForeignKey<MessagesRecord, ConversationsRecord> MESSAGES__MESSAGES_CONVERSATION_ID_FKEY = Internal.createForeignKey(Messages.MESSAGES, DSL.name("messages_conversation_id_fkey"), new TableField[] { Messages.MESSAGES.CONVERSATION_ID }, Keys.CONVERSATIONS_PKEY, new TableField[] { Conversations.CONVERSATIONS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<PostingChunksRecord, PostingsRecord> POSTING_CHUNKS__POSTING_CHUNKS_POSTING_ID_FKEY = Internal.createForeignKey(PostingChunks.POSTING_CHUNKS, DSL.name("posting_chunks_posting_id_fkey"), new TableField[] { PostingChunks.POSTING_CHUNKS.POSTING_ID }, Keys.POSTINGS_PKEY, new TableField[] { Postings.POSTINGS.ID }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);
 }
