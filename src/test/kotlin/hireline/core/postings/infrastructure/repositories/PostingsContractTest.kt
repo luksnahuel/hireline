@@ -12,6 +12,7 @@ import hireline.platform.time.Clock
 import hireline.testsupport.core.postings.postings.PostingExamples
 import hireline.testsupport.core.postings.postings.posting
 import hireline.testsupport.core.postings.postings.postingChunk
+import hireline.testsupport.core.postings.postings.postingDetails
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotSame
@@ -141,9 +142,7 @@ abstract class PostingsContractTest {
         postings().saveWithChunks(posting, initialChunks)
 
         Clock.stoppedAt(PostingExamples.UPDATED_AT)
-        val fetchedUpdate = posting {
-            source(PostingExamples.SOURCE_GETONBOARD)
-            externalId(PostingExamples.EXTERNAL_ID_KOTLIN)
+        val updatedDetails = postingDetails {
             title(PostingExamples.TITLE_UPDATED)
             company(PostingExamples.COMPANY_HORIZON)
             publicUrl(PostingExamples.URL_PLATFORM)
@@ -160,7 +159,7 @@ abstract class PostingsContractTest {
             publishedAt(PostingExamples.UPDATED_AT)
             contentHash(PostingExamples.HASH_V2)
         }
-        posting.updateFrom(fetchedUpdate)
+        posting.updateFrom(updatedDetails)
         val replacementChunks =
             listOf(
                 postingChunk(posting.id) {
@@ -299,7 +298,12 @@ abstract class PostingsContractTest {
         val originalChunk = postingChunk(existing.id) { chunkIndex(0) }
         postings().saveWithChunks(existing, listOf(originalChunk))
 
-        val updated = Posting.from(existing.snapshot().copy(title = PostingExamples.TITLE_UPDATED))
+        val updated =
+            Posting.from(
+                existing
+                    .snapshot()
+                    .copy(details = postingDetails { title(PostingExamples.TITLE_UPDATED) }),
+            )
         val foreignChunk = postingChunk(PostingId()) { chunkIndex(0) }
         val duplicateIndexChunks =
             listOf(
@@ -370,13 +374,7 @@ abstract class PostingsContractTest {
         val firstRead = postings().get(posting.id)
         val secondRead = postings().get(posting.id)
 
-        firstRead.updateFrom(
-            posting {
-                source(PostingExamples.SOURCE_GETONBOARD)
-                externalId(PostingExamples.EXTERNAL_ID_KOTLIN)
-                title(PostingExamples.TITLE_UPDATED)
-            },
-        )
+        firstRead.updateFrom(postingDetails { title(PostingExamples.TITLE_UPDATED) })
 
         assertNotSame(posting, firstRead)
         assertNotSame(firstRead, secondRead)

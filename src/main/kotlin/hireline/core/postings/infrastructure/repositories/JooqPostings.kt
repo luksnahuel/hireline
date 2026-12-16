@@ -5,6 +5,7 @@ import hireline.core.postings.domain.postings.EmbeddingVector
 import hireline.core.postings.domain.postings.Posting
 import hireline.core.postings.domain.postings.PostingChunk
 import hireline.core.postings.domain.postings.PostingChunkId
+import hireline.core.postings.domain.postings.PostingDetails
 import hireline.core.postings.domain.postings.PostingId
 import hireline.core.postings.domain.postings.Postings
 import hireline.infrastructure.jooq.generated.Tables.POSTINGS
@@ -76,25 +77,27 @@ class JooqPostings(private val database: DSLContext) : Postings {
 
     private fun mutableColumnsOf(
         snapshot: Posting.Snapshot,
-    ): Map<TableField<PostingsRecord, *>, Any?> =
-        mapOf(
-            POSTINGS.TITLE to snapshot.title,
-            POSTINGS.COMPANY to snapshot.company,
-            POSTINGS.PUBLIC_URL to snapshot.publicUrl,
-            POSTINGS.DESCRIPTION to snapshot.description,
-            POSTINGS.REMOTE to snapshot.remote,
-            POSTINGS.REMOTE_MODALITY to snapshot.remoteModality,
-            POSTINGS.COUNTRIES to snapshot.countries.toTypedArray(),
-            POSTINGS.LANG to snapshot.lang,
-            POSTINGS.SENIORITY to snapshot.seniority,
-            POSTINGS.MODALITY to snapshot.modality,
-            POSTINGS.TAGS to snapshot.tags.toTypedArray(),
-            POSTINGS.MIN_SALARY to snapshot.minSalary,
-            POSTINGS.MAX_SALARY to snapshot.maxSalary,
-            POSTINGS.PUBLISHED_AT to snapshot.publishedAt?.atOffset(ZoneOffset.UTC),
-            POSTINGS.CONTENT_HASH to snapshot.contentHash,
+    ): Map<TableField<PostingsRecord, *>, Any?> {
+        val details = snapshot.details
+        return mapOf(
+            POSTINGS.TITLE to details.title,
+            POSTINGS.COMPANY to details.company,
+            POSTINGS.PUBLIC_URL to details.publicUrl,
+            POSTINGS.DESCRIPTION to details.description,
+            POSTINGS.REMOTE to details.remote,
+            POSTINGS.REMOTE_MODALITY to details.remoteModality,
+            POSTINGS.COUNTRIES to details.countries.toTypedArray(),
+            POSTINGS.LANG to details.lang,
+            POSTINGS.SENIORITY to details.seniority,
+            POSTINGS.MODALITY to details.modality,
+            POSTINGS.TAGS to details.tags.toTypedArray(),
+            POSTINGS.MIN_SALARY to details.minSalary,
+            POSTINGS.MAX_SALARY to details.maxSalary,
+            POSTINGS.PUBLISHED_AT to details.publishedAt?.atOffset(ZoneOffset.UTC),
+            POSTINGS.CONTENT_HASH to details.contentHash,
             POSTINGS.UPDATED_AT to snapshot.updatedAt.atOffset(ZoneOffset.UTC),
         )
+    }
 
     private fun chunkRecordOf(chunk: PostingChunk): PostingChunksRecord =
         PostingChunksRecord(
@@ -119,21 +122,24 @@ class JooqPostings(private val database: DSLContext) : Postings {
                 id = PostingId(record.id),
                 source = record.source,
                 externalId = record.externalId,
-                title = record.title,
-                company = record.company,
-                publicUrl = record.publicUrl,
-                description = record.description,
-                remote = record.remote,
-                remoteModality = record.remoteModality,
-                countries = record.countries?.toList().orEmpty(),
-                lang = record.lang,
-                seniority = record.seniority,
-                modality = record.modality,
-                tags = record.tags?.toList().orEmpty(),
-                minSalary = record.minSalary,
-                maxSalary = record.maxSalary,
-                publishedAt = record.publishedAt?.toInstant(),
-                contentHash = record.contentHash,
+                details =
+                    PostingDetails(
+                        title = record.title,
+                        company = record.company,
+                        publicUrl = record.publicUrl,
+                        description = record.description,
+                        remote = record.remote,
+                        remoteModality = record.remoteModality,
+                        countries = record.countries?.toList().orEmpty(),
+                        lang = record.lang,
+                        seniority = record.seniority,
+                        modality = record.modality,
+                        tags = record.tags?.toList().orEmpty(),
+                        minSalary = record.minSalary,
+                        maxSalary = record.maxSalary,
+                        publishedAt = record.publishedAt?.toInstant(),
+                        contentHash = record.contentHash,
+                    ),
                 ingestedAt = record.ingestedAt.toInstant(),
                 updatedAt = record.updatedAt.toInstant(),
             ),

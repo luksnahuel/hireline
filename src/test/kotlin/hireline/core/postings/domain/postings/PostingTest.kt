@@ -18,11 +18,8 @@ class PostingTest {
     @Test
     fun `creating a posting assigns an id, captures the stopped clock, and keeps all fields`() {
         Clock.stoppedAt(PostingExamples.INGESTED_AT)
-
-        val posting =
-            Posting.create(
-                source = PostingExamples.SOURCE_GETONBOARD,
-                externalId = PostingExamples.EXTERNAL_ID_KOTLIN,
+        val details =
+            PostingDetails(
                 title = PostingExamples.TITLE_KOTLIN,
                 company = PostingExamples.COMPANY_ACME,
                 publicUrl = PostingExamples.URL_KOTLIN,
@@ -40,8 +37,16 @@ class PostingTest {
                 contentHash = PostingExamples.HASH_V1,
             )
 
+        val posting =
+            Posting.create(
+                source = PostingExamples.SOURCE_GETONBOARD,
+                externalId = PostingExamples.EXTERNAL_ID_KOTLIN,
+                details = details,
+            )
+
         assertEquals(PostingExamples.SOURCE_GETONBOARD, posting.source)
         assertEquals(PostingExamples.EXTERNAL_ID_KOTLIN, posting.externalId)
+        assertEquals(details, posting.details)
         assertEquals(PostingExamples.TITLE_KOTLIN, posting.title)
         assertEquals(PostingExamples.COMPANY_ACME, posting.company)
         assertEquals(PostingExamples.URL_KOTLIN, posting.publicUrl)
@@ -62,33 +67,32 @@ class PostingTest {
     }
 
     @Test
-    fun `defensively copies countries and tags on creation and update so caller mutations do not leak`() {
+    fun `PostingDetails defensively copies countries and tags, compares by value, and redacts description in toString`() {
         val initialCountries = mutableListOf("AR", "CL")
         val initialTags = mutableListOf("kotlin", "postgresql")
-        val posting =
-            createKotlinPosting(
+        val details =
+            createKotlinDetails(
                 countries = initialCountries,
                 tags = initialTags,
             )
+        val equalCopy =
+            createKotlinDetails(
+                countries = listOf("AR", "CL"),
+                tags = listOf("kotlin", "postgresql"),
+            )
+        val different = createKotlinDetails(title = PostingExamples.TITLE_UPDATED)
         initialCountries += "BR"
         initialTags += "rust"
-        assertEquals(listOf("AR", "CL"), posting.countries)
-        assertEquals(listOf("kotlin", "postgresql"), posting.tags)
 
-        val updatedCountries = mutableListOf("MX")
-        val updatedTags = mutableListOf("kotlin", "kafka")
-        val fetched =
-            createKotlinPosting(
-                countries = updatedCountries,
-                tags = updatedTags,
-                contentHash = PostingExamples.HASH_V2,
-            )
-        posting.updateFrom(fetched)
-        updatedCountries += "PE"
-        updatedTags += "go"
+        val formatted = details.toString()
 
-        assertEquals(listOf("MX"), posting.countries)
-        assertEquals(listOf("kotlin", "kafka"), posting.tags)
+        assertEquals(listOf("AR", "CL"), details.countries)
+        assertEquals(listOf("kotlin", "postgresql"), details.tags)
+        assertEquals(details, equalCopy)
+        assertEquals(details.hashCode(), equalCopy.hashCode())
+        assertNotEquals(details, different)
+        assertTrue(formatted.contains(PostingExamples.TITLE_KOTLIN))
+        assertFalse(formatted.contains(PostingExamples.DESCRIPTION_KOTLIN))
     }
 
     @ParameterizedTest(name = "rejects blank {0}")
@@ -108,20 +112,21 @@ class PostingTest {
         val existing = createKotlinPosting()
         val originalId = existing.id
         Clock.stoppedAt(PostingExamples.UPDATED_AT)
-        val fetched =
-            createKotlinPosting(
+        val updatedDetails =
+            createKotlinDetails(
                 title = PostingExamples.TITLE_UPDATED,
                 description = PostingExamples.DESCRIPTION_UPDATED,
                 tags = listOf("kotlin", "postgresql", "payments"),
                 contentHash = PostingExamples.HASH_V2,
             )
 
-        val changed = existing.updateFrom(fetched)
+        val changed = existing.updateFrom(updatedDetails)
 
         assertTrue(changed)
         assertEquals(originalId, existing.id)
         assertEquals(PostingExamples.INGESTED_AT, existing.ingestedAt)
         assertEquals(PostingExamples.UPDATED_AT, existing.updatedAt)
+        assertEquals(updatedDetails, existing.details)
         assertEquals(PostingExamples.TITLE_UPDATED, existing.title)
         assertEquals(PostingExamples.DESCRIPTION_UPDATED, existing.description)
         assertEquals(listOf("kotlin", "postgresql", "payments"), existing.tags)
@@ -133,13 +138,13 @@ class PostingTest {
         Clock.stoppedAt(PostingExamples.INGESTED_AT)
         val existing = createKotlinPosting(tags = listOf("kotlin"))
         Clock.stoppedAt(PostingExamples.UPDATED_AT)
-        val fetched =
-            createKotlinPosting(
+        val updatedDetails =
+            createKotlinDetails(
                 tags = listOf("kotlin", "postgresql", "fintech"),
                 contentHash = PostingExamples.HASH_V1,
             )
 
-        val changed = existing.updateFrom(fetched)
+        val changed = existing.updateFrom(updatedDetails)
 
         assertFalse(changed)
         assertEquals(listOf("kotlin", "postgresql", "fintech"), existing.tags)
@@ -148,49 +153,14 @@ class PostingTest {
     }
 
     @Test
-    fun `updateFrom rejects a posting from a different source without mutating state`() {
-        Clock.stoppedAt(PostingExamples.INGESTED_AT)
-        val existing = createKotlinPosting()
-        Clock.stoppedAt(PostingExamples.UPDATED_AT)
-        val foreign =
-            createKotlinPosting(
-                source = PostingExamples.SOURCE_LINKEDIN,
-                title = PostingExamples.TITLE_UPDATED,
-                contentHash = PostingExamples.HASH_V2,
-            )
-
-        assertThrows<InvalidPostingError> { existing.updateFrom(foreign) }
-
-        assertEquals(PostingExamples.TITLE_KOTLIN, existing.title)
-        assertEquals(PostingExamples.HASH_V1, existing.contentHash)
-        assertEquals(PostingExamples.INGESTED_AT, existing.updatedAt)
-    }
-
-    @Test
-    fun `updateFrom rejects a posting with a different externalId from the same source without mutating state`() {
-        Clock.stoppedAt(PostingExamples.INGESTED_AT)
-        val existing = createKotlinPosting()
-        Clock.stoppedAt(PostingExamples.UPDATED_AT)
-        val differentExternalId =
-            createKotlinPosting(
-                source = PostingExamples.SOURCE_GETONBOARD,
-                externalId = PostingExamples.EXTERNAL_ID_PLATFORM,
-                title = PostingExamples.TITLE_UPDATED,
-                contentHash = PostingExamples.HASH_V2,
-            )
-
-        assertThrows<InvalidPostingError> { existing.updateFrom(differentExternalId) }
-
-        assertEquals(PostingExamples.TITLE_KOTLIN, existing.title)
-        assertEquals(PostingExamples.HASH_V1, existing.contentHash)
-        assertEquals(PostingExamples.INGESTED_AT, existing.updatedAt)
-    }
-
-    @Test
     fun `postings are equal when they share the same id regardless of mutable fields`() {
         val original = createKotlinPosting()
         val sameIdDifferentTitle =
-            Posting.from(original.snapshot().copy(title = PostingExamples.TITLE_UPDATED))
+            Posting.from(
+                original
+                    .snapshot()
+                    .copy(details = createKotlinDetails(title = PostingExamples.TITLE_UPDATED)),
+            )
         val differentId = createKotlinPosting()
 
         assertEquals(original, sameIdDifferentTitle)
@@ -307,9 +277,7 @@ class PostingTest {
     }
 
     companion object {
-        private fun createKotlinPosting(
-            source: String = PostingExamples.SOURCE_GETONBOARD,
-            externalId: String = PostingExamples.EXTERNAL_ID_KOTLIN,
+        private fun createKotlinDetails(
             title: String = PostingExamples.TITLE_KOTLIN,
             company: String = PostingExamples.COMPANY_ACME,
             publicUrl: String = PostingExamples.URL_KOTLIN,
@@ -318,9 +286,7 @@ class PostingTest {
             tags: List<String> = listOf("kotlin", "postgresql"),
             contentHash: String = PostingExamples.HASH_V1,
         ) =
-            Posting.create(
-                source = source,
-                externalId = externalId,
+            PostingDetails(
                 title = title,
                 company = company,
                 publicUrl = publicUrl,
@@ -336,6 +302,32 @@ class PostingTest {
                 maxSalary = 7500,
                 publishedAt = PostingExamples.PUBLISHED_AT,
                 contentHash = contentHash,
+            )
+
+        private fun createKotlinPosting(
+            source: String = PostingExamples.SOURCE_GETONBOARD,
+            externalId: String = PostingExamples.EXTERNAL_ID_KOTLIN,
+            title: String = PostingExamples.TITLE_KOTLIN,
+            company: String = PostingExamples.COMPANY_ACME,
+            publicUrl: String = PostingExamples.URL_KOTLIN,
+            description: String = PostingExamples.DESCRIPTION_KOTLIN,
+            countries: List<String> = listOf("AR", "CL"),
+            tags: List<String> = listOf("kotlin", "postgresql"),
+            contentHash: String = PostingExamples.HASH_V1,
+        ) =
+            Posting.create(
+                source = source,
+                externalId = externalId,
+                details =
+                    createKotlinDetails(
+                        title = title,
+                        company = company,
+                        publicUrl = publicUrl,
+                        description = description,
+                        countries = countries,
+                        tags = tags,
+                        contentHash = contentHash,
+                    ),
             )
 
         @JvmStatic

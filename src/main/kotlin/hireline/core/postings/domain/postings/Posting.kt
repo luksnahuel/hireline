@@ -8,94 +8,64 @@ private constructor(
     val id: PostingId,
     val source: String,
     val externalId: String,
-    title: String,
-    company: String,
-    publicUrl: String,
-    description: String,
-    remote: Boolean,
-    remoteModality: String?,
-    countries: List<String>,
-    lang: String?,
-    seniority: String?,
-    modality: String?,
-    tags: List<String>,
-    minSalary: Int?,
-    maxSalary: Int?,
-    publishedAt: Instant?,
-    contentHash: String,
+    details: PostingDetails,
     val ingestedAt: Instant,
     updatedAt: Instant,
 ) {
-    var title: String = title
-        private set
-
-    var company: String = company
-        private set
-
-    var publicUrl: String = publicUrl
-        private set
-
-    var description: String = description
-        private set
-
-    var remote: Boolean = remote
-        private set
-
-    var remoteModality: String? = remoteModality
-        private set
-
-    var countries: List<String> = countries.toList()
-        private set
-
-    var lang: String? = lang
-        private set
-
-    var seniority: String? = seniority
-        private set
-
-    var modality: String? = modality
-        private set
-
-    var tags: List<String> = tags.toList()
-        private set
-
-    var minSalary: Int? = minSalary
-        private set
-
-    var maxSalary: Int? = maxSalary
-        private set
-
-    var publishedAt: Instant? = publishedAt
-        private set
-
-    var contentHash: String = contentHash
+    var details: PostingDetails = details
         private set
 
     var updatedAt: Instant = updatedAt
         private set
 
-    fun updateFrom(fetched: Posting): Boolean {
-        if (fetched.source != source || fetched.externalId != externalId) {
-            throw InvalidPostingError(
-                "Cannot update posting ($source, $externalId) from (${fetched.source}, ${fetched.externalId})",
-            )
-        }
-        val contentChanged = fetched.contentHash != contentHash
-        title = fetched.title
-        company = fetched.company
-        publicUrl = fetched.publicUrl
-        description = fetched.description
-        remote = fetched.remote
-        remoteModality = fetched.remoteModality
-        countries = fetched.countries.toList()
-        lang = fetched.lang
-        seniority = fetched.seniority
-        modality = fetched.modality
-        tags = fetched.tags.toList()
-        minSalary = fetched.minSalary
-        maxSalary = fetched.maxSalary
-        publishedAt = fetched.publishedAt
-        contentHash = fetched.contentHash
+    val title: String
+        get() = details.title
+
+    val company: String
+        get() = details.company
+
+    val publicUrl: String
+        get() = details.publicUrl
+
+    val description: String
+        get() = details.description
+
+    val remote: Boolean
+        get() = details.remote
+
+    val remoteModality: String?
+        get() = details.remoteModality
+
+    val countries: List<String>
+        get() = details.countries
+
+    val lang: String?
+        get() = details.lang
+
+    val seniority: String?
+        get() = details.seniority
+
+    val modality: String?
+        get() = details.modality
+
+    val tags: List<String>
+        get() = details.tags
+
+    val minSalary: Int?
+        get() = details.minSalary
+
+    val maxSalary: Int?
+        get() = details.maxSalary
+
+    val publishedAt: Instant?
+        get() = details.publishedAt
+
+    val contentHash: String
+        get() = details.contentHash
+
+    fun updateFrom(details: PostingDetails): Boolean {
+        val contentChanged = details.contentHash != contentHash
+        this.details = details
         updatedAt = Clock.now()
         return contentChanged
     }
@@ -121,21 +91,7 @@ private constructor(
             id = id,
             source = source,
             externalId = externalId,
-            title = title,
-            company = company,
-            publicUrl = publicUrl,
-            description = description,
-            remote = remote,
-            remoteModality = remoteModality,
-            countries = countries.toList(),
-            lang = lang,
-            seniority = seniority,
-            modality = modality,
-            tags = tags.toList(),
-            minSalary = minSalary,
-            maxSalary = maxSalary,
-            publishedAt = publishedAt,
-            contentHash = contentHash,
+            details = details,
             ingestedAt = ingestedAt,
             updatedAt = updatedAt,
         )
@@ -152,72 +108,21 @@ private constructor(
         val id: PostingId,
         val source: String,
         val externalId: String,
-        val title: String,
-        val company: String,
-        val publicUrl: String,
-        val description: String,
-        val remote: Boolean,
-        val remoteModality: String?,
-        val countries: List<String>,
-        val lang: String?,
-        val seniority: String?,
-        val modality: String?,
-        val tags: List<String>,
-        val minSalary: Int?,
-        val maxSalary: Int?,
-        val publishedAt: Instant?,
-        val contentHash: String,
+        val details: PostingDetails,
         val ingestedAt: Instant,
         val updatedAt: Instant,
     )
 
     companion object {
-        fun create(
-            source: String,
-            externalId: String,
-            title: String,
-            company: String,
-            publicUrl: String,
-            description: String,
-            remote: Boolean,
-            remoteModality: String? = null,
-            countries: List<String> = emptyList(),
-            lang: String? = null,
-            seniority: String? = null,
-            modality: String? = null,
-            tags: List<String> = emptyList(),
-            minSalary: Int? = null,
-            maxSalary: Int? = null,
-            publishedAt: Instant? = null,
-            contentHash: String,
-        ): Posting {
+        fun create(source: String, externalId: String, details: PostingDetails): Posting {
             requireNonBlank(source, "source")
             requireNonBlank(externalId, "externalId")
-            requireNonBlank(title, "title")
-            requireNonBlank(company, "company")
-            requireNonBlank(publicUrl, "publicUrl")
-            requireNonBlank(description, "description")
-            requireNonBlank(contentHash, "contentHash")
             val now = Clock.now()
             return Posting(
                 id = PostingId(),
                 source = source,
                 externalId = externalId,
-                title = title,
-                company = company,
-                publicUrl = publicUrl,
-                description = description,
-                remote = remote,
-                remoteModality = remoteModality,
-                countries = countries.toList(),
-                lang = lang,
-                seniority = seniority,
-                modality = modality,
-                tags = tags.toList(),
-                minSalary = minSalary,
-                maxSalary = maxSalary,
-                publishedAt = publishedAt,
-                contentHash = contentHash,
+                details = details,
                 ingestedAt = now,
                 updatedAt = now,
             )
@@ -228,21 +133,7 @@ private constructor(
                 id = snapshot.id,
                 source = snapshot.source,
                 externalId = snapshot.externalId,
-                title = snapshot.title,
-                company = snapshot.company,
-                publicUrl = snapshot.publicUrl,
-                description = snapshot.description,
-                remote = snapshot.remote,
-                remoteModality = snapshot.remoteModality,
-                countries = snapshot.countries,
-                lang = snapshot.lang,
-                seniority = snapshot.seniority,
-                modality = snapshot.modality,
-                tags = snapshot.tags,
-                minSalary = snapshot.minSalary,
-                maxSalary = snapshot.maxSalary,
-                publishedAt = snapshot.publishedAt,
-                contentHash = snapshot.contentHash,
+                details = snapshot.details,
                 ingestedAt = snapshot.ingestedAt,
                 updatedAt = snapshot.updatedAt,
             )

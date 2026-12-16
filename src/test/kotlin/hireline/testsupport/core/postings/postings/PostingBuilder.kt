@@ -12,21 +12,7 @@ class PostingBuilder(repositories: RepositoryProvider? = null) :
     private var id: PostingId = PostingId()
     private var source: String = PostingExamples.SOURCE_GETONBOARD
     private var externalId: String = PostingExamples.nextExternalId()
-    private var title: String = PostingExamples.titles.one()
-    private var company: String = PostingExamples.companies.one()
-    private var publicUrl: String = PostingExamples.URL_KOTLIN
-    private var description: String = PostingExamples.descriptions.one()
-    private var remote: Boolean = true
-    private var remoteModality: String? = "fully_remote"
-    private var countries: List<String> = listOf("AR", "CL")
-    private var lang: String? = "en"
-    private var seniority: String? = "senior"
-    private var modality: String? = "full_time"
-    private var tags: List<String> = listOf("kotlin", "postgresql")
-    private var minSalary: Int? = 5500
-    private var maxSalary: Int? = 7500
-    private var publishedAt: Instant? = PostingExamples.PUBLISHED_AT
-    private var contentHash: String = PostingExamples.HASH_V1
+    private val detailsBuilder = PostingDetailsBuilder()
     private var ingestedAt: Instant = PostingExamples.INGESTED_AT
     private var updatedAt: Instant = PostingExamples.INGESTED_AT
     private val chunkConfigurers = mutableListOf<PostingChunkBuilder.() -> Unit>()
@@ -37,35 +23,35 @@ class PostingBuilder(repositories: RepositoryProvider? = null) :
 
     fun externalId(value: String) = apply { externalId = value }
 
-    fun title(value: String) = apply { title = value }
+    fun title(value: String) = apply { detailsBuilder.title(value) }
 
-    fun company(value: String) = apply { company = value }
+    fun company(value: String) = apply { detailsBuilder.company(value) }
 
-    fun publicUrl(value: String) = apply { publicUrl = value }
+    fun publicUrl(value: String) = apply { detailsBuilder.publicUrl(value) }
 
-    fun description(value: String) = apply { description = value }
+    fun description(value: String) = apply { detailsBuilder.description(value) }
 
-    fun remote(value: Boolean) = apply { remote = value }
+    fun remote(value: Boolean) = apply { detailsBuilder.remote(value) }
 
-    fun remoteModality(value: String?) = apply { remoteModality = value }
+    fun remoteModality(value: String?) = apply { detailsBuilder.remoteModality(value) }
 
-    fun countries(value: List<String>) = apply { countries = value }
+    fun countries(value: List<String>) = apply { detailsBuilder.countries(value) }
 
-    fun lang(value: String?) = apply { lang = value }
+    fun lang(value: String?) = apply { detailsBuilder.lang(value) }
 
-    fun seniority(value: String?) = apply { seniority = value }
+    fun seniority(value: String?) = apply { detailsBuilder.seniority(value) }
 
-    fun modality(value: String?) = apply { modality = value }
+    fun modality(value: String?) = apply { detailsBuilder.modality(value) }
 
-    fun tags(value: List<String>) = apply { tags = value }
+    fun tags(value: List<String>) = apply { detailsBuilder.tags(value) }
 
-    fun minSalary(value: Int?) = apply { minSalary = value }
+    fun minSalary(value: Int?) = apply { detailsBuilder.minSalary(value) }
 
-    fun maxSalary(value: Int?) = apply { maxSalary = value }
+    fun maxSalary(value: Int?) = apply { detailsBuilder.maxSalary(value) }
 
-    fun publishedAt(value: Instant?) = apply { publishedAt = value }
+    fun publishedAt(value: Instant?) = apply { detailsBuilder.publishedAt(value) }
 
-    fun contentHash(value: String) = apply { contentHash = value }
+    fun contentHash(value: String) = apply { detailsBuilder.contentHash(value) }
 
     fun ingestedAt(value: Instant) = apply { ingestedAt = value }
 
@@ -84,21 +70,7 @@ class PostingBuilder(repositories: RepositoryProvider? = null) :
                 id = id,
                 source = source,
                 externalId = externalId,
-                title = title,
-                company = company,
-                publicUrl = publicUrl,
-                description = description,
-                remote = remote,
-                remoteModality = remoteModality,
-                countries = countries,
-                lang = lang,
-                seniority = seniority,
-                modality = modality,
-                tags = tags,
-                minSalary = minSalary,
-                maxSalary = maxSalary,
-                publishedAt = publishedAt,
-                contentHash = contentHash,
+                details = detailsBuilder.build(),
                 ingestedAt = ingestedAt,
                 updatedAt = updatedAt,
             ),

@@ -8,6 +8,7 @@ import hireline.infrastructure.jooq.generated.Tables.POSTING_CHUNKS
 import hireline.testsupport.core.postings.postings.PostingExamples
 import hireline.testsupport.core.postings.postings.posting
 import hireline.testsupport.core.postings.postings.postingChunk
+import hireline.testsupport.core.postings.postings.postingDetails
 import hireline.testsupport.testing.DbTestExtension
 import org.jooq.exception.DataAccessException
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -39,8 +40,11 @@ class JooqPostingsTest : PostingsContractTest() {
                 original
                     .snapshot()
                     .copy(
-                        title = PostingExamples.TITLE_UPDATED,
-                        contentHash = PostingExamples.HASH_V2,
+                        details =
+                            postingDetails {
+                                title(PostingExamples.TITLE_UPDATED)
+                                contentHash(PostingExamples.HASH_V2)
+                            },
                     ),
             )
         val validReplacement = postingChunk(original.id) { chunkIndex(0) }
