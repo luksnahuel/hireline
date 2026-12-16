@@ -15,7 +15,7 @@ The goal: code that is cheap to change. High cohesion and low coupling keep a ch
    Within these rules, KISS: the most direct solution wins. No indirection, generality or cleverness that a direct solution doesn't need.
 2. **Explicitness over magic.** What the code does and how it's wired is written where a reader can find it. It forbids behavior that happens through conventions, scanning or library defaults the reader can't see in the code.
 3. **Code speaks the domain.** Code models the domain: it names the domain's concepts and enacts its rules. A name that describes mechanism where a domain concept exists fails this, even when the result is right.
-4. **One level of abstraction.** A function either orchestrates or does detail work (parsing, persistence, formatting, protocol), never both. For example, a use case doesn't build SQL, parse JSON or speak HTTP.
+4. **One level of abstraction.** Every class and function — domain services, use cases, platform clients, and repositories alike — either orchestrates policy or does detail work (algorithms, wire parsing, persistence, formatting, protocol), never both. For example, a use case doesn't build SQL or speak HTTP, a domain policy doesn't embed low-level splitting loops, and an HTTP client doesn't inline response parsing. When a class accumulates deep private helper chains or threads tramp parameters across helpers, extract a focused collaborator.
 5. **No surprises** (Principle of Least Astonishment). Code behaves as its name, shape and layer suggest. A function that reads like a query has no side effects.
 6. **A type earns its place with a rule.** Avoid primitive obsession.
 7. **Rich domain model.** Behavior that belongs to a domain object lives in that object, not in the use case.

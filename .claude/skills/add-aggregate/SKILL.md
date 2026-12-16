@@ -48,7 +48,7 @@ Before writing code, check `docs/architecture.md`, `docs/conventions.md`, `docs/
 - Skeleton: [examples/JooqNotes.kt](examples/JooqNotes.kt).
 
 ## Test doubles, builders, and contract tests
-- Implement `Memory<Plural>` in `testsupport/core/<component>/<area>/` storing `Snapshot` records and rebuilding fresh aggregates via `<Aggregate>.from(snapshot)` on every read. Honor ordering and `NotFoundError`, and do **not** simulate DB-only FK or unique constraints. Expose the repository on `RepositoryProvider`, `MemoryRepositoryProvider`, and `JooqRepositoryProvider` in `testsupport/fixtures/`.
+- Implement `Memory<Plural>` in `testsupport/core/<component>/<area>/` storing `Snapshot` records and rebuilding fresh aggregates via `<Aggregate>.from(snapshot)` on every read. Honor ordering, `NotFoundError`, and any named repository-contract uniqueness `DomainError`; keep DB-only schema checks (FKs, cascades, column types/dimensions) in `Jooq<Plural>Test`. Expose the repository on `RepositoryProvider`, `MemoryRepositoryProvider`, and `JooqRepositoryProvider` in `testsupport/fixtures/`.
   - Skeleton: [examples/MemoryNotes.kt](examples/MemoryNotes.kt).
 - Add `<Aggregate>Examples` in `testsupport/core/<component>/<area>/` combining realistic named constants (for assertions) with `TestExamples` rotating generators (for varied builder defaults).
   - Skeleton: [examples/NoteExamples.kt](examples/NoteExamples.kt).
@@ -57,7 +57,7 @@ Before writing code, check `docs/architecture.md`, `docs/conventions.md`, `docs/
   - Override `doBuild()` and `doSave(value)` (`repositories?.<plural>?.add(value)`), and pass `repositories` directly into `child(...)` builders (zero persist lambdas).
   - Place both unsaved (`fun <aggregate>(...)`) and persisted (`fun ScenarioBuilder.<aggregate>(...)`) DSL entrypoints in the same file so `ScenarioBuilder` stays minimal.
   - Skeleton: [examples/NoteBuilder.kt](examples/NoteBuilder.kt).
-- Write an abstract `<Plural>ContractTest` covering `add`, `findBy`, `get`, `<Aggregate>NotFoundError`, ordering/mutations, and snapshot isolation, then extend it with `Memory<Plural>Test` (fast) and `Jooq<Plural>Test` (`@Tag("slow")`, rollback `DbTestExtension`, plus Postgres FK `23503` and sequence-ordering tests).
+- Write an abstract `<Plural>ContractTest` covering `add`, `findBy`, `get`, `<Aggregate>NotFoundError`, named uniqueness `DomainError`s, full-snapshot updates, nullable/empty round-trips, ordering/mutations, and snapshot isolation, then extend it with `Memory<Plural>Test` (fast) and `Jooq<Plural>Test` (`@Tag("slow")`, rollback `DbTestExtension`, plus Postgres FK `23503`, cascade, sequence-ordering, and column-type/dimension tests).
   - Skeletons: [examples/NotesContractTest.kt](examples/NotesContractTest.kt), [examples/JooqNotesTest.kt](examples/JooqNotesTest.kt).
 
 ## Migrations and jOOQ

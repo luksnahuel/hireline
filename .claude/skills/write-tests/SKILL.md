@@ -16,8 +16,8 @@ Put every behavior at the **lowest, fastest layer** that genuinely proves it:
 | Aggregate invariants, value objects, typed ids, equality, clock usage | Domain test | Plain JUnit | fast |
 | Command orchestration, business branches, validation, outbound payload assembly, failure/cancellation recovery | Sociable use-case test | `MemoryRepositoryProvider` + `ScenarioBuilder` + `Fake*` | fast |
 | Retry policy, error classifier, parser, `Bus`, HTTP client transport | Platform / startup test | Plain JUnit or in-process fake HTTP server | fast |
-| Repository CRUD, ordering, `NotFoundError`, snapshot isolation | Shared contract test | Abstract `*ContractTest` extended by `Memory*Test` and `Jooq*Test` | fast + `@Tag("slow")` |
-| Postgres FK `23503` mapping, identity sequences, unique constraints | `Jooq*Test` | `@Tag("slow")` + `DbTestExtension` (rollback tx) | slow |
+| Repository CRUD, ordering, `NotFoundError`, named uniqueness `DomainError`s, snapshot isolation | Shared contract test | Abstract `*ContractTest` extended by `Memory*Test` and `Jooq*Test` | fast + `@Tag("slow")` |
+| Postgres FK `23503` mapping, cascades, identity sequences, column types/dimensions | `Jooq*Test` | `@Tag("slow")` + `DbTestExtension` (rollback tx) | slow |
 | Pure-read query handlers (`Get*Handler`) and SQL projections | DB query test | `DbTest` (`autoCommit = false` + savepoint rollback) | slow |
 | Route wiring, status mapping, JSON/SSE protocol, `Accept`/406, error redaction, disconnect cancellation | Thin API test | `ApiTest` (real app, real pool, real commits, truncation + `ScenarioBuilder`) | slow |
 | Layer imports, DDD/OO invariants, `Bus` handler wiring, doc/skill integrity | Harness tests | `ArchitectureTest`, `WiringTest`, `HarnessTest` | fast |
@@ -39,8 +39,8 @@ Organize `src/test/kotlin/<root>/testsupport/` into four sub-packages mirroring 
 
 ## Snapshot-honoring `Memory*` repositories and shared contract tests
 - Store `Snapshot` values inside `Memory<Plural>` and reconstruct fresh instances via `<Aggregate>.from(snapshot)` on every read, so mutating an aggregate without saving can never silently leak into storage.
-- Honor exact ordering and `NotFoundError` semantics, but do **not** simulate DB-only FK or unique constraints in `Memory*` — those belong exclusively in `Jooq<Plural>Test`.
-- Guarantee Liskov Substitution with an abstract `<Plural>ContractTest` extended by `Memory<Plural>Test` (fast, zero Docker) and `Jooq<Plural>Test` (`@Tag("slow")`, `@RegisterExtension val db = DbTestExtension()`).
+- Honor exact ordering, `NotFoundError`, and any named repository-contract uniqueness `DomainError` in both `Memory*` and `Jooq*` (proving parity in `*ContractTest`); keep DB-only schema checks (FKs, cascades, column types/dimensions) exclusively in `Jooq<Plural>Test`.
+- Guarantee Liskov Substitution with an abstract `<Plural>ContractTest` extended by `Memory<Plural>Test` (fast, zero Docker) and `Jooq<Plural>Test` (`@Tag("slow")`, `@RegisterExtension val db = DbTestExtension()`). Assert full `snapshot()` equality after updates (mutating every mutable field), round-trip nullable/empty optional fields, and check `assertNotSame` / mutation isolation only on mutable aggregates (not immutable values).
 
 ## Rollback `DbTest` vs. real-commit `ApiTest`
 - **`DbTest` (`@Tag("slow")`):** opens a single JDBC connection with `autoCommit = false` and a savepoint-based jOOQ `TransactionProvider` against a singleton Testcontainers Postgres (migrated once), exposes `dsl`, `repositories` (`JooqRepositoryProvider`), and `scenario`, freezes `Clock`, and rolls back + restores `Clock.live()` in `@AfterEach`. Nested `dsl.transaction { ... }` calls use savepoints instead of committing early.
@@ -60,6 +60,8 @@ Organize `src/test/kotlin/<root>/testsupport/` into four sub-packages mirroring 
 - Separate Given, When, and Then by single blank lines with **zero comments**.
 - Use `@ParameterizedTest(name = ...)` with `Named.of(...)` for variant tables.
 - Assert logs only when logging is an explicit requirement, and always via `LogCapture`, never by redirecting `System.setErr` or `System.setOut`.
+- Cover every new `if (...) throw`, validation guard, or fallback branch in the diff with a behavioral test — or remove it as dead code.
+- Assert typed errors and contract properties (retryability, redacted client messages) rather than fragile internal diagnostic prose.
 - **Break-the-code-once check:** temporarily break the production rule your new test guards (or confirm a deliberate bug turns it red) before trusting a green run.
 - Run `./console test:fast` (target <3s, zero Docker) during iteration and `./console verify` before finishing.
 

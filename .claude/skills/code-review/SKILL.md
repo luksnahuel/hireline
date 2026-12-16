@@ -18,6 +18,7 @@ Skip everything already enforced by the build (`ktfmtCheck`, `ArchitectureTest`,
 - **Primitive obsession vs. YAGNI:** Does every new type earn its place with a rule, and are we avoiding speculative abstractions or unused extension points?
 
 ### 2. Cohesion, coupling, and one level of abstraction
+- **Collaborators over procedural helper chains:** Apply one level of abstraction to *every* class (domain services, platform clients, repositories — not just handlers and controllers). Flag classes that mix policy/orchestration with low-level algorithms or wire parsing, deep private helper chains, or tramp parameters threaded through helpers.
 - **Thin orchestrators:** Does each command handler orchestrate at one level of abstraction, delegating translation/payload building to a focused class and persistence to repositories?
 - **Thin controllers:** Do controllers stick strictly to routing, header checks, JSON parsing, one `Bus` dispatch, and delegating streaming/protocol mechanics to dedicated webapi classes?
 - **Duplicated knowledge vs. coincidental similarity:** Are parallel `when` switches or split mappings consolidated when they change for the same reason, while unrelated shapes stay separate?
@@ -27,13 +28,17 @@ Skip everything already enforced by the build (`ktfmtCheck`, `ArchitectureTest`,
 - **Component data ownership:** Does any infrastructure adapter write to tables owned by another component?
 - **Unnecessary queries:** Does an insert command load a parent aggregate solely to check existence instead of mapping the DB FK (`23503`) with exact constraint matching?
 - **Ordering and transactions:** Does insertion order use an identity sequence (never `max + 1`)? Are multi-statement mutations wrapped in transactions so partial state cannot leak on failure?
+- **Upserts and transactional batching:** Do upserts share one column mapping between `INSERT` and `DO UPDATE` (never copy-paste column lists)? Do multi-row inserts batch inside the transaction rather than running per-row statements in a loop?
 - **Stream, socket, and lifecycle cleanup:** Are `AutoCloseable` streams, pools, and HTTP clients closed on both success and failure paths (including startup failures)? Are concurrent writes to shared response streams (e.g., data thread vs. heartbeat thread) properly synchronized without deadlock?
 - **Secret and error redaction:** Does any `toString()`, log line, or HTTP/SSE error payload leak raw upstream error bodies, API keys, credentials, or free-text user content?
 
 ### 4. Test trustworthiness and pyramid discipline
 - **Right layer:** Are business rules tested in fast sociable use-case tests rather than slow HTTP tests? Is `ApiTest` limited to one happy path per endpoint plus controller-only HTTP/SSE semantics?
 - **Fixture hygiene:** Do tests build state via `ScenarioBuilder` and realistic `*Examples` rather than HTTP setup chains or placeholder strings?
-- **Liskov parity:** Do `Memory*` repositories store snapshots, rebuild fresh instances on read, and pass the exact same `*ContractTest` as `Jooq*` without faking DB-only constraints?
+- **Liskov parity:** Do `Memory*` repositories store snapshots, rebuild fresh instances on read, enforce any named repository-contract uniqueness `DomainError`, and pass the exact same `*ContractTest` as `Jooq*` while leaving DB-only schema checks (FKs, cascades, column types/dimensions) in `Jooq*Test`?
+- **Guard and branch coverage:** Is every new `if (...) throw`, validation guard, or fallback branch in the diff covered by a behavioral test — or removed as dead code?
+- **Contract and assertion hygiene:** Do repository contract tests assert full `snapshot()` equality after updates and round-trip nullable/empty optional fields? Do tests assert typed errors and contract properties (retryability, redacted client messages) rather than brittle internal diagnostic prose, and check `assertNotSame` / mutation isolation only on mutable aggregates (not immutable values)?
+- **Platform test isolation:** Do platform capability tests stay independent of generated component tables and sibling platform capabilities?
 - **Classicist fakes:** Are multi-step scenarios driven by staged response sequences rather than brittle call-count assertions? Are outbound inspections limited to true outbound requirements?
 - **Honesty:** Are there any weakened assertions, skipped/dropped tests, or test-only hacks hardcoded into production code (such as test-short timeouts)?
 
