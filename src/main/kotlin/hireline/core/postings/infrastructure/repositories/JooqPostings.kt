@@ -14,6 +14,7 @@ import hireline.infrastructure.jooq.generated.tables.records.PostingsRecord
 import hireline.platform.embeddings.Embedding
 import java.time.ZoneOffset
 import org.jooq.DSLContext
+import org.jooq.TableField
 import org.jooq.exception.DataAccessException
 import org.postgresql.util.PSQLException
 
@@ -35,7 +36,9 @@ class JooqPostings(private val database: DSLContext) : Postings {
             tx.deleteFrom(POSTING_CHUNKS)
                 .where(POSTING_CHUNKS.POSTING_ID.eq(snapshot.id.value))
                 .execute()
-            chunks.forEach { chunk -> insertChunk(tx, chunk) }
+            if (chunks.isNotEmpty()) {
+                tx.batchInsert(chunks.map(::chunkRecordOf)).execute()
+            }
         }
     }
 
@@ -51,46 +54,17 @@ class JooqPostings(private val database: DSLContext) : Postings {
     }
 
     private fun upsertPosting(dsl: DSLContext, snapshot: Posting.Snapshot) {
+        val mutableColumns = mutableColumnsOf(snapshot)
         try {
             dsl.insertInto(POSTINGS)
                 .set(POSTINGS.ID, snapshot.id.value)
                 .set(POSTINGS.SOURCE, snapshot.source)
                 .set(POSTINGS.EXTERNAL_ID, snapshot.externalId)
-                .set(POSTINGS.TITLE, snapshot.title)
-                .set(POSTINGS.COMPANY, snapshot.company)
-                .set(POSTINGS.PUBLIC_URL, snapshot.publicUrl)
-                .set(POSTINGS.DESCRIPTION, snapshot.description)
-                .set(POSTINGS.REMOTE, snapshot.remote)
-                .set(POSTINGS.REMOTE_MODALITY, snapshot.remoteModality)
-                .set(POSTINGS.COUNTRIES, snapshot.countries.toTypedArray())
-                .set(POSTINGS.LANG, snapshot.lang)
-                .set(POSTINGS.SENIORITY, snapshot.seniority)
-                .set(POSTINGS.MODALITY, snapshot.modality)
-                .set(POSTINGS.TAGS, snapshot.tags.toTypedArray())
-                .set(POSTINGS.MIN_SALARY, snapshot.minSalary)
-                .set(POSTINGS.MAX_SALARY, snapshot.maxSalary)
-                .set(POSTINGS.PUBLISHED_AT, snapshot.publishedAt?.atOffset(ZoneOffset.UTC))
-                .set(POSTINGS.CONTENT_HASH, snapshot.contentHash)
                 .set(POSTINGS.INGESTED_AT, snapshot.ingestedAt.atOffset(ZoneOffset.UTC))
-                .set(POSTINGS.UPDATED_AT, snapshot.updatedAt.atOffset(ZoneOffset.UTC))
+                .set(mutableColumns)
                 .onConflict(POSTINGS.ID)
                 .doUpdate()
-                .set(POSTINGS.TITLE, snapshot.title)
-                .set(POSTINGS.COMPANY, snapshot.company)
-                .set(POSTINGS.PUBLIC_URL, snapshot.publicUrl)
-                .set(POSTINGS.DESCRIPTION, snapshot.description)
-                .set(POSTINGS.REMOTE, snapshot.remote)
-                .set(POSTINGS.REMOTE_MODALITY, snapshot.remoteModality)
-                .set(POSTINGS.COUNTRIES, snapshot.countries.toTypedArray())
-                .set(POSTINGS.LANG, snapshot.lang)
-                .set(POSTINGS.SENIORITY, snapshot.seniority)
-                .set(POSTINGS.MODALITY, snapshot.modality)
-                .set(POSTINGS.TAGS, snapshot.tags.toTypedArray())
-                .set(POSTINGS.MIN_SALARY, snapshot.minSalary)
-                .set(POSTINGS.MAX_SALARY, snapshot.maxSalary)
-                .set(POSTINGS.PUBLISHED_AT, snapshot.publishedAt?.atOffset(ZoneOffset.UTC))
-                .set(POSTINGS.CONTENT_HASH, snapshot.contentHash)
-                .set(POSTINGS.UPDATED_AT, snapshot.updatedAt.atOffset(ZoneOffset.UTC))
+                .set(mutableColumns)
                 .execute()
         } catch (e: DataAccessException) {
             if (e.isDuplicateSourceExternalId()) {
@@ -100,17 +74,38 @@ class JooqPostings(private val database: DSLContext) : Postings {
         }
     }
 
-    private fun insertChunk(dsl: DSLContext, chunk: PostingChunk) {
-        dsl.insertInto(POSTING_CHUNKS)
-            .set(POSTING_CHUNKS.ID, chunk.id.value)
-            .set(POSTING_CHUNKS.POSTING_ID, chunk.postingId.value)
-            .set(POSTING_CHUNKS.CHUNK_INDEX, chunk.chunkIndex)
-            .set(POSTING_CHUNKS.CONTENT, chunk.content)
-            .set(POSTING_CHUNKS.EMBEDDING_MODEL, chunk.embeddingModel)
-            .set(POSTING_CHUNKS.EMBEDDING, Embedding(chunk.embedding.toFloatList().toFloatArray()))
-            .set(POSTING_CHUNKS.CREATED_AT, chunk.createdAt.atOffset(ZoneOffset.UTC))
-            .execute()
-    }
+    private fun mutableColumnsOf(
+        snapshot: Posting.Snapshot,
+    ): Map<TableField<PostingsRecord, *>, Any?> =
+        mapOf(
+            POSTINGS.TITLE to snapshot.title,
+            POSTINGS.COMPANY to snapshot.company,
+            POSTINGS.PUBLIC_URL to snapshot.publicUrl,
+            POSTINGS.DESCRIPTION to snapshot.description,
+            POSTINGS.REMOTE to snapshot.remote,
+            POSTINGS.REMOTE_MODALITY to snapshot.remoteModality,
+            POSTINGS.COUNTRIES to snapshot.countries.toTypedArray(),
+            POSTINGS.LANG to snapshot.lang,
+            POSTINGS.SENIORITY to snapshot.seniority,
+            POSTINGS.MODALITY to snapshot.modality,
+            POSTINGS.TAGS to snapshot.tags.toTypedArray(),
+            POSTINGS.MIN_SALARY to snapshot.minSalary,
+            POSTINGS.MAX_SALARY to snapshot.maxSalary,
+            POSTINGS.PUBLISHED_AT to snapshot.publishedAt?.atOffset(ZoneOffset.UTC),
+            POSTINGS.CONTENT_HASH to snapshot.contentHash,
+            POSTINGS.UPDATED_AT to snapshot.updatedAt.atOffset(ZoneOffset.UTC),
+        )
+
+    private fun chunkRecordOf(chunk: PostingChunk): PostingChunksRecord =
+        PostingChunksRecord(
+            chunk.id.value,
+            chunk.postingId.value,
+            chunk.chunkIndex,
+            chunk.content,
+            chunk.embeddingModel,
+            Embedding(chunk.embedding.toFloatArray()),
+            chunk.createdAt.atOffset(ZoneOffset.UTC),
+        )
 
     private fun DataAccessException.isDuplicateSourceExternalId(): Boolean {
         if (sqlState() != POSTGRES_UNIQUE_VIOLATION) return false
@@ -151,7 +146,7 @@ class JooqPostings(private val database: DSLContext) : Postings {
             chunkIndex = record.chunkIndex,
             content = record.content,
             embeddingModel = record.embeddingModel,
-            embedding = EmbeddingVector(record.embedding.toFloatList().toFloatArray()),
+            embedding = EmbeddingVector(record.embedding.toFloatArray()),
             createdAt = record.createdAt.toInstant(),
         )
 

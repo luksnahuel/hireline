@@ -1,7 +1,6 @@
 package hireline.testsupport.core.postings.postings
 
 import hireline.core.postings.domain.postings.DuplicatePostingError
-import hireline.core.postings.domain.postings.EmbeddingVector
 import hireline.core.postings.domain.postings.Posting
 import hireline.core.postings.domain.postings.PostingChunk
 import hireline.core.postings.domain.postings.PostingId
@@ -30,27 +29,15 @@ class MemoryPostings : Postings {
         if (duplicateExists) {
             throw DuplicatePostingError(snapshot.source, snapshot.externalId)
         }
-        val orderedCopies = chunks.sortedBy { it.chunkIndex }.map(::copyChunk)
         postingsById[snapshot.id] = snapshot
-        chunksByPostingId[snapshot.id] = orderedCopies
+        chunksByPostingId[snapshot.id] = chunks.sortedBy { it.chunkIndex }
     }
 
     override fun chunksOf(postingId: PostingId): List<PostingChunk> =
-        chunksByPostingId[postingId]?.map(::copyChunk).orEmpty()
+        chunksByPostingId[postingId].orEmpty()
 
     override fun delete(id: PostingId) {
         postingsById.remove(id)
         chunksByPostingId.remove(id)
     }
-
-    private fun copyChunk(chunk: PostingChunk): PostingChunk =
-        PostingChunk.restore(
-            id = chunk.id,
-            postingId = chunk.postingId,
-            chunkIndex = chunk.chunkIndex,
-            content = chunk.content,
-            embeddingModel = chunk.embeddingModel,
-            embedding = EmbeddingVector(chunk.embedding.toFloatList().toFloatArray()),
-            createdAt = chunk.createdAt,
-        )
 }

@@ -15,6 +15,8 @@ class Embedding(values: FloatArray) {
 
     fun toFloatList(): List<Float> = values.toList()
 
+    fun toFloatArray(): FloatArray = values.copyOf()
+
     override fun equals(other: Any?) = other is Embedding && values.contentEquals(other.values)
 
     override fun hashCode() = values.contentHashCode()

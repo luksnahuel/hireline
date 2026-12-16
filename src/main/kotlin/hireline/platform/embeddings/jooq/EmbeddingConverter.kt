@@ -33,7 +33,7 @@ class EmbeddingConverter : Converter<Any, Embedding> {
     override fun toType(): Class<Embedding> = Embedding::class.java
 
     internal fun format(embedding: Embedding): String =
-        embedding.toFloatList().joinToString(separator = ",", prefix = "[", postfix = "]")
+        embedding.toFloatArray().joinToString(separator = ",", prefix = "[", postfix = "]")
 
     private fun parse(raw: String): Embedding {
         val trimmed = raw.trim()
@@ -48,9 +48,7 @@ class EmbeddingConverter : Converter<Any, Embedding> {
         val values = FloatArray(parts.size)
         for (index in parts.indices) {
             val token = parts[index].trim()
-            val number = token.toFloatOrNull() ?: throw malformed(raw)
-            if (!number.isFinite()) throw malformed(raw)
-            values[index] = number
+            values[index] = token.toFloatOrNull() ?: throw malformed(raw)
         }
         return try {
             Embedding(values)
