@@ -320,6 +320,46 @@ class PostingChunkerTest {
     }
 
     @Test
+    fun `flushes preceding text and preserves overlap and every character when followed by an oversized unbroken token`() {
+        val boundedChunker = PostingChunker(maxChars = 160, overlapChars = 25)
+        val intro = "Verify payment webhook signatures using the shared secret token below:"
+        val unbrokenToken = buildString {
+            repeat(25) { index -> append("k%02dxxxxxxx".format(index)) }
+        }
+        val body = "$intro $unbrokenToken"
+        val expectedPrefix = "Senior Kotlin Engineer — Acme Payments | Details\n\n"
+
+        val chunks =
+            boundedChunker.chunk(
+                title = PostingExamples.TITLE_KOTLIN,
+                company = PostingExamples.COMPANY_ACME,
+                sections = listOf(PostingSection("Details", body)),
+            )
+
+        assertTrue(chunks.size >= 4, "Expected at least 4 chunks, got ${chunks.size}")
+        chunks.forEach { chunk ->
+            assertTrue(chunk.length <= 160, "Chunk exceeded 160 chars: ${chunk.length}")
+            assertTrue(chunk.startsWith(expectedPrefix))
+        }
+        val bodies = chunks.map { it.removePrefix(expectedPrefix) }
+        assertEquals(intro, bodies.first())
+        val introOverlap = longestSuffixPrefixOverlap(bodies[0], bodies[1], 25)
+        assertTrue(introOverlap in 1..25, "Expected overlap in 1..25, got $introOverlap")
+        for (i in 1 until bodies.lastIndex) {
+            val expectedOverlap = bodies[i].takeLast(25)
+            assertTrue(
+                bodies[i + 1].startsWith(expectedOverlap),
+                "Expected chunk ${i + 1} to start with last 25 chars of chunk $i",
+            )
+        }
+        val reconstructed =
+            bodies[0] +
+                bodies[1].drop(introOverlap) +
+                bodies.drop(2).joinToString("") { it.drop(25) }
+        assertEquals(body, reconstructed)
+    }
+
+    @Test
     fun `consecutive pieces of a split section start with up to overlapChars from the end of the previous piece`() {
         val sentences =
             (1..45).map { index ->
@@ -454,6 +494,21 @@ class PostingChunkerTest {
         }
         assertTrue(chunks.first().contains("Kotlin"))
         assertTrue(chunks.last().contains("Latin") && chunks.last().contains("America."))
+    }
+
+    @Test
+    fun `drops the header prefix when maxChars leaves no room for a header and separator`() {
+        val ultraTinyChunker = PostingChunker(maxChars = 3, overlapChars = 0)
+
+        val chunks =
+            ultraTinyChunker.chunk(
+                title = PostingExamples.TITLE_KOTLIN,
+                company = PostingExamples.COMPANY_ACME,
+                sections = listOf(PostingSection("About", "Kotlin SQL")),
+            )
+
+        assertEquals(listOf("Kot", "lin", "SQL"), chunks)
+        assertTrue(chunks.all { it.length <= 3 })
     }
 
     @ParameterizedTest(name = "rejects {0}")

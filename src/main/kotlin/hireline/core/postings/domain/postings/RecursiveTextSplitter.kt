@@ -87,9 +87,7 @@ internal class RecursiveTextSplitter(
             val completed = current.toString()
             chunks += completed
             val joiner = segment.joinerBefore
-            val maxAllowedOverlap = minOf(overlapChars, maxChars - joiner.length - 1)
-            val overlap =
-                if (maxAllowedOverlap > 0) overlapSuffix(completed, maxAllowedOverlap) else ""
+            val overlap = overlapFor(completed, maxChars - joiner.length - 1)
             val prefix = if (overlap.isNotEmpty()) "$overlap$joiner" else ""
             val take = maxChars - prefix.length
             window = StringBuilder(maxChars).append(prefix).append(text, 0, take)
@@ -102,9 +100,7 @@ internal class RecursiveTextSplitter(
             chunks += completed
             val end = minOf(offset + step, text.length)
             val piece = text.substring(offset, end)
-            val maxAllowedOverlap = minOf(overlapChars, maxChars - piece.length)
-            val overlap =
-                if (maxAllowedOverlap > 0) overlapSuffix(completed, maxAllowedOverlap) else ""
+            val overlap = overlapFor(completed, maxChars - piece.length)
             window = StringBuilder(overlap.length + piece.length).append(overlap).append(piece)
             offset = end
         }
@@ -113,17 +109,19 @@ internal class RecursiveTextSplitter(
 
     private fun startNextChunk(previous: String, nextSegment: Segment): StringBuilder {
         val joiner = nextSegment.joinerBefore
-        val maxAllowedOverlap =
-            minOf(overlapChars, maxChars - nextSegment.text.length - joiner.length)
-        if (maxAllowedOverlap <= 0) {
+        val overlap = overlapFor(previous, maxChars - nextSegment.text.length - joiner.length)
+        if (overlap.isEmpty()) {
             return StringBuilder(nextSegment.text)
         }
-        val overlap = overlapSuffix(previous, maxAllowedOverlap)
-        return StringBuilder(overlap.length + joiner.length + nextSegment.text.length).apply {
-            append(overlap)
-            if (overlap.isNotEmpty()) append(joiner)
-            append(nextSegment.text)
-        }
+        return StringBuilder(overlap.length + joiner.length + nextSegment.text.length)
+            .append(overlap)
+            .append(joiner)
+            .append(nextSegment.text)
+    }
+
+    private fun overlapFor(previous: String, maxAllowed: Int): String {
+        val limit = minOf(overlapChars, maxAllowed)
+        return if (limit > 0) overlapSuffix(previous, limit) else ""
     }
 
     private fun overlapSuffix(previous: String, maxLength: Int): String {

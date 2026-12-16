@@ -147,18 +147,33 @@ fun Test.configureTestOutput() {
     )
 }
 
+fun Test.configureHarnessInputs() {
+    inputs
+        .file(layout.projectDirectory.file("AGENTS.md"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs
+        .file(layout.projectDirectory.file("CLAUDE.md"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(layout.projectDirectory.dir("docs")).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs
+        .dir(layout.projectDirectory.dir(".claude/skills"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 tasks.register<Test>("fastTest") {
     description = "Runs fast tests (excluding slow tests) with no Docker dependency."
     group = LifecycleBasePlugin.VERIFICATION_GROUP
     testClassesDirs = sourceSets.test.get().output.classesDirs
     classpath = sourceSets.test.get().runtimeClasspath
     useJUnitPlatform { excludeTags("slow") }
+    configureHarnessInputs()
     configureTestOutput()
 }
 
 tasks.test {
     useJUnitPlatform()
     systemProperty("pgvectorImage", libs.versions.pgvector.image.get())
+    configureHarnessInputs()
     configureTestOutput()
 }
 
