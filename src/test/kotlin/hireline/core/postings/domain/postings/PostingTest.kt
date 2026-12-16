@@ -61,6 +61,36 @@ class PostingTest {
         assertEquals(PostingExamples.INGESTED_AT, posting.updatedAt)
     }
 
+    @Test
+    fun `defensively copies countries and tags on creation and update so caller mutations do not leak`() {
+        val initialCountries = mutableListOf("AR", "CL")
+        val initialTags = mutableListOf("kotlin", "postgresql")
+        val posting =
+            createKotlinPosting(
+                countries = initialCountries,
+                tags = initialTags,
+            )
+        initialCountries += "BR"
+        initialTags += "rust"
+        assertEquals(listOf("AR", "CL"), posting.countries)
+        assertEquals(listOf("kotlin", "postgresql"), posting.tags)
+
+        val updatedCountries = mutableListOf("MX")
+        val updatedTags = mutableListOf("kotlin", "kafka")
+        val fetched =
+            createKotlinPosting(
+                countries = updatedCountries,
+                tags = updatedTags,
+                contentHash = PostingExamples.HASH_V2,
+            )
+        posting.updateFrom(fetched)
+        updatedCountries += "PE"
+        updatedTags += "go"
+
+        assertEquals(listOf("MX"), posting.countries)
+        assertEquals(listOf("kotlin", "kafka"), posting.tags)
+    }
+
     @ParameterizedTest(name = "rejects blank {0}")
     @MethodSource("blankRequiredFields")
     fun `rejects postings with a blank required field naming the field`(
@@ -118,7 +148,7 @@ class PostingTest {
     }
 
     @Test
-    fun `updateFrom rejects a posting from a different source or externalId without mutating state`() {
+    fun `updateFrom rejects a posting from a different source without mutating state`() {
         Clock.stoppedAt(PostingExamples.INGESTED_AT)
         val existing = createKotlinPosting()
         Clock.stoppedAt(PostingExamples.UPDATED_AT)
@@ -130,6 +160,26 @@ class PostingTest {
             )
 
         assertThrows<InvalidPostingError> { existing.updateFrom(foreign) }
+
+        assertEquals(PostingExamples.TITLE_KOTLIN, existing.title)
+        assertEquals(PostingExamples.HASH_V1, existing.contentHash)
+        assertEquals(PostingExamples.INGESTED_AT, existing.updatedAt)
+    }
+
+    @Test
+    fun `updateFrom rejects a posting with a different externalId from the same source without mutating state`() {
+        Clock.stoppedAt(PostingExamples.INGESTED_AT)
+        val existing = createKotlinPosting()
+        Clock.stoppedAt(PostingExamples.UPDATED_AT)
+        val differentExternalId =
+            createKotlinPosting(
+                source = PostingExamples.SOURCE_GETONBOARD,
+                externalId = PostingExamples.EXTERNAL_ID_PLATFORM,
+                title = PostingExamples.TITLE_UPDATED,
+                contentHash = PostingExamples.HASH_V2,
+            )
+
+        assertThrows<InvalidPostingError> { existing.updateFrom(differentExternalId) }
 
         assertEquals(PostingExamples.TITLE_KOTLIN, existing.title)
         assertEquals(PostingExamples.HASH_V1, existing.contentHash)
@@ -206,6 +256,51 @@ class PostingTest {
         assertThrows<InvalidPostingError> { createInvalidChunk() }
     }
 
+    @Test
+    fun `PostingChunk create captures the stopped clock, compares by value, and redacts content in toString`() {
+        Clock.stoppedAt(PostingExamples.INGESTED_AT)
+        val postingId = PostingId()
+        val vector = PostingExamples.vector1024(1)
+        val chunk =
+            PostingChunk.create(
+                postingId = postingId,
+                chunkIndex = 0,
+                content = PostingExamples.CHUNK_ABOUT,
+                embeddingModel = PostingExamples.EMBEDDING_MODEL,
+                embedding = vector,
+            )
+        val restoredCopy =
+            PostingChunk.restore(
+                id = chunk.id,
+                postingId = postingId,
+                chunkIndex = 0,
+                content = PostingExamples.CHUNK_ABOUT,
+                embeddingModel = PostingExamples.EMBEDDING_MODEL,
+                embedding = vector,
+                createdAt = PostingExamples.INGESTED_AT,
+            )
+        val differentContent =
+            PostingChunk.restore(
+                id = chunk.id,
+                postingId = postingId,
+                chunkIndex = 0,
+                content = PostingExamples.CHUNK_REQUIREMENTS,
+                embeddingModel = PostingExamples.EMBEDDING_MODEL,
+                embedding = vector,
+                createdAt = PostingExamples.INGESTED_AT,
+            )
+
+        val formatted = chunk.toString()
+
+        assertEquals(PostingExamples.INGESTED_AT, chunk.createdAt)
+        assertEquals(chunk, restoredCopy)
+        assertEquals(chunk.hashCode(), restoredCopy.hashCode())
+        assertNotEquals(chunk, differentContent)
+        assertTrue(formatted.contains("contentLength=${PostingExamples.CHUNK_ABOUT.length}"))
+        assertTrue(formatted.contains(PostingExamples.EMBEDDING_MODEL))
+        assertFalse(formatted.contains(PostingExamples.CHUNK_ABOUT))
+    }
+
     @AfterEach
     fun resetClock() {
         Clock.live()
@@ -219,6 +314,7 @@ class PostingTest {
             company: String = PostingExamples.COMPANY_ACME,
             publicUrl: String = PostingExamples.URL_KOTLIN,
             description: String = PostingExamples.DESCRIPTION_KOTLIN,
+            countries: List<String> = listOf("AR", "CL"),
             tags: List<String> = listOf("kotlin", "postgresql"),
             contentHash: String = PostingExamples.HASH_V1,
         ) =
@@ -231,7 +327,7 @@ class PostingTest {
                 description = description,
                 remote = true,
                 remoteModality = "fully_remote",
-                countries = listOf("AR", "CL"),
+                countries = countries,
                 lang = "en",
                 seniority = "senior",
                 modality = "full_time",

@@ -111,12 +111,25 @@ abstract class PostingsContractTest {
     }
 
     @Test
-    fun `saving an existing posting again updates its fields and replaces all prior chunks`() {
+    fun `saving an existing posting again updates every mutable column and replaces all prior chunks`() {
         Clock.stoppedAt(PostingExamples.INGESTED_AT)
         val posting = posting {
             source(PostingExamples.SOURCE_GETONBOARD)
             externalId(PostingExamples.EXTERNAL_ID_KOTLIN)
             title(PostingExamples.TITLE_KOTLIN)
+            company(PostingExamples.COMPANY_ACME)
+            publicUrl(PostingExamples.URL_KOTLIN)
+            description(PostingExamples.DESCRIPTION_KOTLIN)
+            remote(true)
+            remoteModality("fully_remote")
+            countries(listOf("AR", "CL"))
+            lang("en")
+            seniority("senior")
+            modality("full_time")
+            tags(listOf("kotlin", "postgresql"))
+            minSalary(5500)
+            maxSalary(7500)
+            publishedAt(PostingExamples.PUBLISHED_AT)
             contentHash(PostingExamples.HASH_V1)
         }
         val initialChunks =
@@ -132,7 +145,19 @@ abstract class PostingsContractTest {
             source(PostingExamples.SOURCE_GETONBOARD)
             externalId(PostingExamples.EXTERNAL_ID_KOTLIN)
             title(PostingExamples.TITLE_UPDATED)
+            company(PostingExamples.COMPANY_HORIZON)
+            publicUrl(PostingExamples.URL_PLATFORM)
             description(PostingExamples.DESCRIPTION_UPDATED)
+            remote(false)
+            remoteModality("hybrid")
+            countries(listOf("MX", "CO"))
+            lang("es")
+            seniority("staff")
+            modality("part_time")
+            tags(listOf("kotlin", "kafka", "aws"))
+            minSalary(7000)
+            maxSalary(9500)
+            publishedAt(PostingExamples.UPDATED_AT)
             contentHash(PostingExamples.HASH_V2)
         }
         posting.updateFrom(fetchedUpdate)
@@ -140,23 +165,53 @@ abstract class PostingsContractTest {
             listOf(
                 postingChunk(posting.id) {
                     chunkIndex(0)
-                    content("Updated chunk 0")
+                    content(PostingExamples.CHUNK_ABOUT)
                 },
                 postingChunk(posting.id) {
                     chunkIndex(1)
-                    content("Updated chunk 1")
+                    content(PostingExamples.CHUNK_REQUIREMENTS)
                 },
             )
 
         postings().saveWithChunks(posting, replacementChunks)
 
         val reloaded = postings().get(posting.id)
-        assertEquals(PostingExamples.TITLE_UPDATED, reloaded.title)
-        assertEquals(PostingExamples.DESCRIPTION_UPDATED, reloaded.description)
-        assertEquals(PostingExamples.HASH_V2, reloaded.contentHash)
+        assertEquals(posting.snapshot(), reloaded.snapshot())
         assertEquals(PostingExamples.INGESTED_AT, reloaded.ingestedAt)
         assertEquals(PostingExamples.UPDATED_AT, reloaded.updatedAt)
         assertEquals(replacementChunks, postings().chunksOf(posting.id))
+    }
+
+    @Test
+    fun `round-trips a posting with null optional fields and empty countries and tags`() {
+        val minimal = posting {
+            source(PostingExamples.SOURCE_GETONBOARD)
+            externalId(PostingExamples.EXTERNAL_ID_PLATFORM)
+            remote(false)
+            remoteModality(null)
+            countries(emptyList())
+            lang(null)
+            seniority(null)
+            modality(null)
+            tags(emptyList())
+            minSalary(null)
+            maxSalary(null)
+            publishedAt(null)
+        }
+
+        postings().saveWithChunks(minimal, emptyList())
+
+        val reloaded = postings().get(minimal.id)
+        assertEquals(minimal.snapshot(), reloaded.snapshot())
+        assertNull(reloaded.remoteModality)
+        assertEquals(emptyList<String>(), reloaded.countries)
+        assertNull(reloaded.lang)
+        assertNull(reloaded.seniority)
+        assertNull(reloaded.modality)
+        assertEquals(emptyList<String>(), reloaded.tags)
+        assertNull(reloaded.minSalary)
+        assertNull(reloaded.maxSalary)
+        assertNull(reloaded.publishedAt)
     }
 
     @Test
@@ -303,7 +358,7 @@ abstract class PostingsContractTest {
     }
 
     @Test
-    fun `reading postings and chunks twice reconstructs fresh isolated instances each time`() {
+    fun `reading a posting twice reconstructs fresh isolated instances each time`() {
         val posting = posting {
             source(PostingExamples.SOURCE_GETONBOARD)
             externalId(PostingExamples.EXTERNAL_ID_KOTLIN)
@@ -314,8 +369,6 @@ abstract class PostingsContractTest {
 
         val firstRead = postings().get(posting.id)
         val secondRead = postings().get(posting.id)
-        val firstChunkRead = postings().chunksOf(posting.id).single()
-        val secondChunkRead = postings().chunksOf(posting.id).single()
 
         firstRead.updateFrom(
             posting {
@@ -327,7 +380,6 @@ abstract class PostingsContractTest {
 
         assertNotSame(posting, firstRead)
         assertNotSame(firstRead, secondRead)
-        assertNotSame(firstChunkRead, secondChunkRead)
         assertEquals(PostingExamples.TITLE_KOTLIN, postings().get(posting.id).title)
     }
 

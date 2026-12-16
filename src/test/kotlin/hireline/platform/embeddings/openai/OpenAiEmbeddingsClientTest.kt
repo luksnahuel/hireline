@@ -111,6 +111,24 @@ class OpenAiEmbeddingsClientTest {
         assertEquals(emptyList<FakeEmbeddingsProvider.ProviderRequest>(), provider.recordedRequests)
     }
 
+    @Test
+    fun `retries mid-sequence transient failure on a later batch and preserves full batch order`() {
+        val batch1 = listOf(listOf(0.1f, 0.2f, 0.3f), listOf(0.4f, 0.5f, 0.6f))
+        val batch2 = listOf(listOf(0.7f, 0.8f, 0.9f), listOf(0.2f, 0.3f, 0.4f))
+        provider.willReturn(batch1)
+        provider.willFailWith(503, "temporarily unavailable")
+        provider.willReturn(batch2)
+
+        createClient(batchSize = 2).use { batchedClient ->
+            val result = batchedClient.embed(listOf("chunk 1", "chunk 2", "chunk 3", "chunk 4"))
+
+            assertEquals(
+                (batch1 + batch2).map { Embedding(it.toFloatArray()) },
+                result.embeddings,
+            )
+        }
+    }
+
     @ParameterizedTest(name = "{0} retries twice and succeeds")
     @MethodSource("transientFailureStagers")
     fun `retries transient failures and succeeds when a later attempt works`(
@@ -164,6 +182,43 @@ class OpenAiEmbeddingsClientTest {
     }
 
     @Test
+    fun `redacts raw provider body in EmbeddingsRateLimitedError clientMessage while retaining internal details`() {
+        val rawBody =
+            """{"error":{"code":"rate_limit_exceeded","message":"sensitive-provider-detail"}}"""
+        repeat(3) { provider.willFailWith(429, rawBody) }
+
+        val error =
+            assertThrows<EmbeddingsRateLimitedError> {
+                retryClient.embed(listOf("Platform Engineer — Acme"))
+            }
+
+        assertEquals("The embeddings provider is temporarily rate limited", error.clientMessage)
+        assertFalse(error.clientMessage.contains("sensitive-provider-detail"))
+        assertTrue(error.message!!.contains("sensitive-provider-detail"))
+        assertTrue(error.isRetryable)
+    }
+
+    @Test
+    fun `redacts internal cause details in EmbeddingsTimeoutError clientMessage while keeping error retryable`() {
+        repeat(3) { provider.willTimeOut(Duration.ofSeconds(2)) }
+
+        val timeoutFromClient =
+            assertThrows<EmbeddingsTimeoutError> {
+                retryClient.embed(listOf("Platform Engineer — Acme"))
+            }
+        val directTimeout = EmbeddingsTimeoutError(RuntimeException("internal-socket-detail"))
+
+        assertEquals(
+            "The embeddings provider didn't answer in time",
+            timeoutFromClient.clientMessage,
+        )
+        assertTrue(timeoutFromClient.isRetryable)
+        assertFalse(directTimeout.clientMessage.contains("internal-socket-detail"))
+        assertTrue(directTimeout.message!!.contains("internal-socket-detail"))
+        assertTrue(directTimeout.isRetryable)
+    }
+
+    @Test
     fun `fails with EmbeddingsProviderError when returned embedding count mismatches input size`() {
         provider.willReturn(listOf(listOf(0.1f, 0.2f, 0.3f), listOf(0.4f, 0.5f, 0.6f)))
         provider.willReturn(
@@ -179,10 +234,24 @@ class OpenAiEmbeddingsClientTest {
                 client.embed(listOf("chunk 1", "chunk 2", "chunk 3"))
             }
 
-        assertTrue(
-            error.message!!.contains("expected 3 embeddings, got 2"),
-            "Got: ${error.message}",
-        )
+        assertEquals("The embeddings provider failed", error.clientMessage)
+        assertFalse(error.isRetryable)
+    }
+
+    @ParameterizedTest(name = "{0} throws non-retryable EmbeddingsProviderError")
+    @MethodSource("invalidIndexedResponses")
+    fun `rejects duplicate or non-contiguous embedding indices without retrying`(
+        items: List<Pair<Int, List<Float>>>,
+    ) {
+        provider.willReturnIndexed(items)
+        provider.willReturn(listOf(listOf(0.1f, 0.2f, 0.3f), listOf(0.4f, 0.5f, 0.6f)))
+
+        val error =
+            assertThrows<EmbeddingsProviderError> {
+                client.embed(listOf("chunk zero", "chunk one"))
+            }
+
+        assertEquals("The embeddings provider failed", error.clientMessage)
         assertFalse(error.isRetryable)
     }
 
@@ -190,16 +259,14 @@ class OpenAiEmbeddingsClientTest {
     fun `fails with EmbeddingsProviderError when an embedding has unexpected dimensions`() {
         createClient(expectedDimensions = 1024).use { dimClient ->
             provider.willReturn(listOf(List(768) { 0.1f }))
+            provider.willReturn(listOf(List(1024) { 0.1f }))
 
             val error =
                 assertThrows<EmbeddingsProviderError> {
                     dimClient.embed(listOf("Senior Kotlin Engineer"))
                 }
 
-            assertTrue(
-                error.message!!.contains("expected 1024 dimensions, got 768"),
-                "Got: ${error.message}",
-            )
+            assertEquals("The embeddings provider failed", error.clientMessage)
             assertFalse(error.isRetryable)
         }
     }
@@ -232,6 +299,23 @@ class OpenAiEmbeddingsClientTest {
         assertFalse(formatted.contains("sk-live-secret-key-999"))
         assertTrue(formatted.contains("https://api.example.com/v1"))
         assertTrue(formatted.contains("text-embedding-3-small"))
+    }
+
+    @ParameterizedTest(name = "rejects {0}")
+    @MethodSource("invalidEmbeddingSettings")
+    fun `EmbeddingSettings rejects non-positive expectedDimensions or batchSize`(
+        expectedDimensions: Int,
+        batchSize: Int,
+    ) {
+        assertThrows<IllegalArgumentException> {
+            EmbeddingSettings(
+                baseUrl = "https://api.example.com/v1",
+                apiKey = FakeEmbeddingsProvider.API_KEY,
+                model = TEST_MODEL,
+                expectedDimensions = expectedDimensions,
+                batchSize = batchSize,
+            )
+        }
     }
 
     @BeforeAll
@@ -340,6 +424,28 @@ class OpenAiEmbeddingsClientTest {
                     Named.of("429 insufficient_quota", 429),
                     """{"error":{"code":"insufficient_quota","message":"sensitive-provider-detail: quota exhausted"}}""",
                 ),
+            )
+
+        @JvmStatic
+        fun invalidIndexedResponses() =
+            listOf(
+                Named.of(
+                    "duplicate indices [0, 0]",
+                    listOf(0 to listOf(0.1f, 0.2f, 0.3f), 0 to listOf(0.4f, 0.5f, 0.6f)),
+                ),
+                Named.of(
+                    "non-contiguous indices [1, 2]",
+                    listOf(1 to listOf(0.1f, 0.2f, 0.3f), 2 to listOf(0.4f, 0.5f, 0.6f)),
+                ),
+            )
+
+        @JvmStatic
+        fun invalidEmbeddingSettings() =
+            listOf(
+                Arguments.of(Named.of("zero expectedDimensions", 0), 32),
+                Arguments.of(Named.of("negative expectedDimensions", -1), 32),
+                Arguments.of(Named.of("zero batchSize", 1024), 0),
+                Arguments.of(Named.of("negative batchSize", 1024), -5),
             )
 
         @JvmStatic

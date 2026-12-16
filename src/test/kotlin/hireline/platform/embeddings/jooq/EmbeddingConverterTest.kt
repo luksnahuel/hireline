@@ -3,6 +3,7 @@ package hireline.platform.embeddings.jooq
 import hireline.platform.embeddings.Embedding
 import org.jooq.exception.DataTypeException
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Named
@@ -59,6 +60,23 @@ class EmbeddingConverterTest {
         val message = requireNotNull(error.message)
         assertTrue(message.contains("..."), "Expected truncation ellipsis in: $message")
         assertTrue(message.length < 200, "Expected bounded error message, got ${message.length}")
+    }
+
+    @Test
+    fun `sanitizes line breaks in malformed pgvector DataTypeException snippets`() {
+        val multiline = "[1,\nbad\r\nvalue]"
+
+        val error = assertThrows<DataTypeException> { converter.from(multiline) }
+
+        val message = requireNotNull(error.message)
+        assertFalse(message.contains('\n'), "Expected single-line message: $message")
+        assertFalse(message.contains('\r'), "Expected single-line message: $message")
+        assertTrue(message.contains("[1, bad value]"), "Expected sanitized snippet in: $message")
+    }
+
+    @Test
+    fun `rejects database objects that are neither PGobject nor String with DataTypeException`() {
+        assertThrows<DataTypeException> { converter.from(42) }
     }
 
     private val converter = EmbeddingConverter()

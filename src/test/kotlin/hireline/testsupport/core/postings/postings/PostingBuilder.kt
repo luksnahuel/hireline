@@ -72,6 +72,9 @@ class PostingBuilder(repositories: RepositoryProvider? = null) :
     fun updatedAt(value: Instant) = apply { updatedAt = value }
 
     fun chunk(configure: PostingChunkBuilder.() -> Unit = {}) = apply {
+        checkNotNull(repositories) {
+            "Cannot configure chunks on an unsaved PostingBuilder; use scenario.posting { ... }"
+        }
         chunkConfigurers += configure
     }
 

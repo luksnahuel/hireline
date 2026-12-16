@@ -42,6 +42,7 @@ class FakeEmbeddings(private val model: String = DEFAULT_MODEL) : Embeddings {
     }
 
     override fun embed(texts: List<String>): EmbeddingsResult {
+        if (texts.isEmpty()) return EmbeddingsResult(model, emptyList())
         recordedBatches += texts
         val next =
             responses.removeFirstOrNull()

@@ -1,10 +1,8 @@
 package hireline.platform.upstream
 
 import hireline.platform.errors.UpstreamError
-import hireline.platform.llm.LlmIncompleteAnswerError
-import hireline.platform.llm.LlmProviderError
-import hireline.platform.llm.LlmRateLimitedError
-import hireline.platform.llm.LlmTimeoutError
+import hireline.platform.errors.UpstreamRateLimitedError
+import hireline.platform.errors.UpstreamTimeoutError
 import java.time.Duration
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
@@ -79,23 +77,58 @@ class RetryPolicyTest {
         assertEquals(emptyList<Duration>(), slept)
     }
 
+    @Test
+    fun `propagates non-UpstreamError exceptions immediately without sleeping or retrying`() {
+        val slept = mutableListOf<Duration>()
+        val policy = RetryPolicy(listOf(Duration.ofMillis(100), Duration.ofMillis(500)), slept::add)
+        val bug = IllegalStateException("unexpected failure")
+        val outcomes = ArrayDeque<() -> String>(listOf({ throw bug }, { "unreachable" }))
+
+        val thrown =
+            assertThrows<IllegalStateException> { policy.execute { outcomes.removeFirst()() } }
+
+        assertSame(bug, thrown)
+        assertEquals(emptyList<Duration>(), slept)
+    }
+
+    @Test
+    fun `with empty waits executes once and rethrows retryable errors without sleeping`() {
+        val slept = mutableListOf<Duration>()
+        val policy = RetryPolicy(emptyList(), slept::add)
+        val retryable = StubUpstreamError(isRetryable = true, message = "transient failure")
+        val outcomes = ArrayDeque<() -> String>(listOf({ throw retryable }, { "unreachable" }))
+
+        val success = policy.execute { "immediate" }
+        val thrown = assertThrows<UpstreamError> { policy.execute { outcomes.removeFirst()() } }
+
+        assertEquals("immediate", success)
+        assertSame(retryable, thrown)
+        assertEquals(emptyList<Duration>(), slept)
+    }
+
+    private class StubUpstreamError(override val isRetryable: Boolean, message: String) :
+        UpstreamError(clientMessage = message)
+
     companion object {
         @JvmStatic
         fun retryableErrors() =
             listOf(
-                Named.of("timeout", LlmTimeoutError()),
-                Named.of("rate limit", LlmRateLimitedError()),
-                Named.of("503 provider error", LlmProviderError(503, "service unavailable")),
-                Named.of("500 provider error", LlmProviderError(500, "internal error")),
+                Named.of("timeout", UpstreamTimeoutError("timed out")),
+                Named.of("rate limit", UpstreamRateLimitedError("rate limited")),
+                Named.of(
+                    "retryable upstream error",
+                    StubUpstreamError(isRetryable = true, message = "service unavailable"),
+                ),
             )
 
         @JvmStatic
         fun nonRetryableErrors() =
             listOf(
-                Named.of("400 provider error", LlmProviderError(400, "bad request")),
-                Named.of("401 provider error", LlmProviderError(401, "unauthorized")),
-                Named.of("429 billing provider error", LlmProviderError(429, "insufficient_quota")),
-                Named.of("incomplete answer", LlmIncompleteAnswerError()),
+                Named.of("default upstream error", UpstreamError("bad request")),
+                Named.of(
+                    "non-retryable upstream error",
+                    StubUpstreamError(isRetryable = false, message = "invalid response"),
+                ),
             )
     }
 }

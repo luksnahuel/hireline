@@ -25,7 +25,7 @@ object PostingExamples {
         "Own Kubernetes, Terraform, and observability across multi-region clusters."
     const val HASH_V1 = "sha256:9f86d081884c7d659a2feaa0c55ad015"
     const val HASH_V2 = "sha256:4b227777d4dd1fc61c6f884f48641d02"
-    const val EMBEDDING_MODEL = "text-embedding-3-small"
+    const val EMBEDDING_MODEL = "bge-m3"
     const val CHUNK_ABOUT =
         "Senior Kotlin Engineer — Acme Payments | About\n\nBuild resilient Kotlin and PostgreSQL payment pipelines."
     const val CHUNK_REQUIREMENTS =
