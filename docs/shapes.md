@@ -48,6 +48,7 @@ Cross-cutting shapes used across the codebase. When a change can't follow them, 
 - Write a custom `toString()` only where log context or redaction needs it: ids, kinds, and sizes — never message text, keys, or secrets.
 
 ## Recipes
+- [`vertical-slice`](../.claude/skills/vertical-slice/SKILL.md): delivering a feature end-to-end outside-in — from ephemeral spec and caller contracts to minimal domain/repository APIs, adapters, tests, and self-audit.
 - [`add-aggregate`](../.claude/skills/add-aggregate/SKILL.md): creating or evolving aggregates, typed ids, enums, domain errors, repositories, contract tests, builders, and migrations.
 - [`add-usecase`](../.claude/skills/add-usecase/SKILL.md): creating or evolving commands, queries, DTOs, pure-read query handlers, wiring, controller routes, and tests.
 - [`write-tests`](../.claude/skills/write-tests/SKILL.md): choosing the right test pyramid layer, building fixtures with `ScenarioBuilder`, writing contract/DB/API tests, and using classicist fakes.

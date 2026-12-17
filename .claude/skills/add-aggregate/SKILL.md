@@ -20,9 +20,9 @@ Before writing code, check `docs/architecture.md`, `docs/conventions.md`, `docs/
 | `<Plural>ContractTest`, `Memory<Plural>Test`, `Jooq<Plural>Test` | `src/test/kotlin/<root>/core/<component>/infrastructure/repositories/` |
 
 ## Typed id
-- Extend the shared-kernel `Id` with three plain constructors: `()`, `(raw: String)`, and `(value: UUID)`.
+- Extend the shared-kernel `Id` with only the constructors real production code calls: typically `()` (for creation) and `(value: UUID)` (for persistence reconstitution); add `(raw: String)` only when an application command or query parses an external string id at the bus boundary.
 - No companion object; `Id` handles UUID v7 generation, parsing, `InvalidIdError`, equality, and `toString()`.
-- Skeleton: [examples/NoteId.kt](examples/NoteId.kt).
+- Skeleton (showing all three constructors when external string ids cross the bus): [examples/NoteId.kt](examples/NoteId.kt).
 
 ## Aggregate
 - Keep the primary constructor `private`.
@@ -37,8 +37,8 @@ Before writing code, check `docs/architecture.md`, `docs/conventions.md`, `docs/
 
 ## Repository
 - Name the domain interface as a plural noun (`Notes`).
-- Provide `add`, `findBy(id): <Aggregate>?`, and a default `get(id)` that throws `<Aggregate>NotFoundError`. Add other read methods only when a command needs them.
-- Skeleton: [examples/Notes.kt](examples/Notes.kt).
+- Declare only the methods a real production command or query actually invokes (e.g., `add` or `save`, and `findBy`/`get` only when a production caller looks up by id). Never add speculative CRUD methods or test-only inspection hooks to the production interface — put test-only inspection helpers on `Memory<Plural>` or query the database directly in `Jooq<Plural>Test`.
+- Skeleton (illustrative when a caller looks up by id): [examples/Notes.kt](examples/Notes.kt).
 - Implement `Jooq<Plural>` in `infrastructure/repositories/`:
   - Map snapshots to table rows and records back via `<Aggregate>.from(...)`.
   - Convert `Instant` <-> `OffsetDateTime` in UTC (`atOffset(ZoneOffset.UTC)` / `toInstant()`).
@@ -57,7 +57,7 @@ Before writing code, check `docs/architecture.md`, `docs/conventions.md`, `docs/
   - Override `doBuild()` and `doSave(value)` (`repositories?.<plural>?.add(value)`), and pass `repositories` directly into `child(...)` builders (zero persist lambdas).
   - Place both unsaved (`fun <aggregate>(...)`) and persisted (`fun ScenarioBuilder.<aggregate>(...)`) DSL entrypoints in the same file so `ScenarioBuilder` stays minimal.
   - Skeleton: [examples/NoteBuilder.kt](examples/NoteBuilder.kt).
-- Write an abstract `<Plural>ContractTest` covering `add`, `findBy`, `get`, `<Aggregate>NotFoundError`, named uniqueness `DomainError`s, full-snapshot updates, nullable/empty round-trips, ordering/mutations, and snapshot isolation, then extend it with `Memory<Plural>Test` (fast) and `Jooq<Plural>Test` (`@Tag("slow")`, rollback `DbTestExtension`, plus Postgres FK `23503`, cascade, sequence-ordering, and column-type/dimension tests).
+- Write an abstract `<Plural>ContractTest` covering every operation on the repository contract (writes, lookups, `<Aggregate>NotFoundError` when `get` exists, named uniqueness `DomainError`s, full-snapshot updates, nullable/empty round-trips, ordering/mutations, and snapshot isolation), then extend it with `Memory<Plural>Test` (fast) and `Jooq<Plural>Test` (`@Tag("slow")`, rollback `DbTestExtension`, plus Postgres FK `23503`, cascade, sequence-ordering, and column-type/dimension tests).
   - Skeletons: [examples/NotesContractTest.kt](examples/NotesContractTest.kt), [examples/JooqNotesTest.kt](examples/JooqNotesTest.kt).
 
 ## Migrations and jOOQ

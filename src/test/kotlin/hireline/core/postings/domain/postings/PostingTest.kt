@@ -107,7 +107,7 @@ class PostingTest {
     }
 
     @Test
-    fun `updateFrom with a changed contentHash returns true, updates fields and updatedAt, and preserves id and ingestedAt`() {
+    fun `updateFrom with a changed contentHash returns ContentChanged, updates fields and updatedAt, and preserves id and ingestedAt`() {
         Clock.stoppedAt(PostingExamples.INGESTED_AT)
         val existing = createKotlinPosting()
         val originalId = existing.id
@@ -120,9 +120,9 @@ class PostingTest {
                 contentHash = PostingExamples.HASH_V2,
             )
 
-        val changed = existing.updateFrom(updatedDetails)
+        val change = existing.updateFrom(updatedDetails)
 
-        assertTrue(changed)
+        assertEquals(PostingChanges.ContentChanged, change)
         assertEquals(originalId, existing.id)
         assertEquals(PostingExamples.INGESTED_AT, existing.ingestedAt)
         assertEquals(PostingExamples.UPDATED_AT, existing.updatedAt)
@@ -134,7 +134,7 @@ class PostingTest {
     }
 
     @Test
-    fun `updateFrom with the same contentHash returns false while updating metadata and updatedAt`() {
+    fun `updateFrom with the same contentHash and different metadata returns MetadataUpdated while updating metadata and updatedAt`() {
         Clock.stoppedAt(PostingExamples.INGESTED_AT)
         val existing = createKotlinPosting(tags = listOf("kotlin"))
         Clock.stoppedAt(PostingExamples.UPDATED_AT)
@@ -144,12 +144,33 @@ class PostingTest {
                 contentHash = PostingExamples.HASH_V1,
             )
 
-        val changed = existing.updateFrom(updatedDetails)
+        val change = existing.updateFrom(updatedDetails)
 
-        assertFalse(changed)
+        assertEquals(PostingChanges.MetadataUpdated, change)
         assertEquals(listOf("kotlin", "postgresql", "fintech"), existing.tags)
         assertEquals(PostingExamples.INGESTED_AT, existing.ingestedAt)
         assertEquals(PostingExamples.UPDATED_AT, existing.updatedAt)
+    }
+
+    @Test
+    fun `updateFrom with identical details returns Unchanged and preserves state and updatedAt`() {
+        Clock.stoppedAt(PostingExamples.INGESTED_AT)
+        val originalDetails = createKotlinDetails()
+        val existing =
+            Posting.create(
+                source = PostingExamples.SOURCE_GETONBOARD,
+                externalId = PostingExamples.EXTERNAL_ID_KOTLIN,
+                details = originalDetails,
+            )
+        Clock.stoppedAt(PostingExamples.UPDATED_AT)
+        val identicalDetails = createKotlinDetails()
+
+        val change = existing.updateFrom(identicalDetails)
+
+        assertEquals(PostingChanges.Unchanged, change)
+        assertEquals(originalDetails, existing.details)
+        assertEquals(PostingExamples.INGESTED_AT, existing.ingestedAt)
+        assertEquals(PostingExamples.INGESTED_AT, existing.updatedAt)
     }
 
     @Test

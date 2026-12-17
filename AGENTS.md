@@ -6,7 +6,7 @@
 @[shapes](docs/shapes.md)
 
 Before writing or changing specs or tests, read docs/testing.md
-Recipes for recurring tasks live in `.claude/skills/` (also exposed via `.agents/skills/`): [`add-aggregate`](.claude/skills/add-aggregate/SKILL.md), [`add-usecase`](.claude/skills/add-usecase/SKILL.md), [`write-tests`](.claude/skills/write-tests/SKILL.md), and [`code-review`](.claude/skills/code-review/SKILL.md).
+Recipes for recurring tasks live in `.claude/skills/` (also exposed via `.agents/skills/`): [`vertical-slice`](.claude/skills/vertical-slice/SKILL.md), [`add-aggregate`](.claude/skills/add-aggregate/SKILL.md), [`add-usecase`](.claude/skills/add-usecase/SKILL.md), [`write-tests`](.claude/skills/write-tests/SKILL.md), and [`code-review`](.claude/skills/code-review/SKILL.md).
 
 ## Stack
 - Kotlin on JDK 25 (Temurin), Gradle with Kotlin DSL and the wrapper

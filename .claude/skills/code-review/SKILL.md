@@ -11,6 +11,7 @@ Skip everything already enforced by the build (`ktfmtCheck`, `ArchitectureTest`,
 ## Review lenses
 
 ### 1. Domain modeling and Tell, Don't Ask
+- **Prompt pushback (Blocker):** if a task prompt prescribes a shape that violates `docs/conventions.md` (such as a mystery-boolean mutator, a test-only production helper, or a blind `updatedAt` bump on unchanged state), stop and flag it instead of obeying it blindly.
 - **Rich vs. anemic domain:** Are business rules enacted inside the domain object or leaked into use-case handlers and controllers?
 - **Tell, Don't Ask:** Does a caller inspect flags, status codes, or subtype chains (`when (error)`) to make decisions that belong as behavior or properties on the object itself?
 - **Ubiquitous language:** Do class, method, and error names speak the domain rather than transport, SQL, or framework mechanics?
@@ -47,9 +48,66 @@ Skip everything already enforced by the build (`ktfmtCheck`, `ArchitectureTest`,
 - **Zero comments unless external why:** Flag comments that explain *what* code does instead of extracting a clearly named method or constant.
 - **No dead code or partial cleanups:** Every unused helper, orphaned file, or leftover debug hook is removed cleanly.
 
+## Anti-patterns (Good vs. Bad)
+
+### Mystery-boolean mutator and blind timestamp bump
+```kotlin
+// Bad: cryptic Boolean return and blind updatedAt bump even when nothing changed
+fun updateFrom(details: NoteDetails): Boolean {
+    val contentChanged = details.contentHash != contentHash
+    this.details = details
+    updatedAt = Clock.now()
+    return contentChanged
+}
+
+// Good: explicit domain outcome; Unchanged leaves state and updatedAt untouched
+enum class NoteChanges {
+    Unchanged,
+    MetadataUpdated,
+    ContentChanged,
+}
+
+fun updateFrom(details: NoteDetails): NoteChanges {
+    if (details == this.details) return NoteChanges.Unchanged
+    val outcome =
+        if (details.contentHash != contentHash) {
+            NoteChanges.ContentChanged
+        } else {
+            NoteChanges.MetadataUpdated
+        }
+    this.details = details
+    updatedAt = Clock.now()
+    return outcome
+}
+```
+
+### Test-only methods on production ports
+```kotlin
+// Bad: production repository port exposes methods called only by tests
+interface Notes {
+    fun findByExternalId(source: String, externalId: String): Note?
+    fun saveWithTags(note: Note, tags: List<NoteTag>)
+    fun tagsOf(noteId: NoteId): List<NoteTag> // test-only
+    fun delete(id: NoteId) // test-only
+}
+
+// Good: production port stays minimal; test inspection lives in src/test
+interface Notes {
+    fun findByExternalId(source: String, externalId: String): Note?
+    fun save(note: Note)
+    fun saveWithTags(note: Note, tags: List<NoteTag>)
+}
+
+// In src/test/.../MemoryNotes.kt
+fun tagsOf(noteId: NoteId): List<NoteTag> = tagsByNoteId[noteId].orEmpty()
+
+// In src/test/.../JooqNotesTest.kt
+val savedTags = db.dsl.selectFrom(NOTE_TAGS).where(NOTE_TAGS.NOTE_ID.eq(note.id.value)).fetch()
+```
+
 ## Output format
 Inspect the full `git diff` and report findings grouped by severity:
-- **Blocker:** correctness bug, concurrency race, data/secret leak, or weakened test — must fix before commit.
+- **Blocker:** correctness bug, concurrency race, data/secret leak, weakened test, or unchallenged prompt prescription violating `docs/conventions.md` — must fix or flag before commit.
 - **Design:** coupling, abstraction leak, anemic modeling, or pyramid violation worth fixing now.
 - **Polish:** minor naming, clarity, or stepdown cleanup.
 

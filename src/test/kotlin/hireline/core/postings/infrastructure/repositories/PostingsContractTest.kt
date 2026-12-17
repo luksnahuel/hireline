@@ -4,6 +4,7 @@ import hireline.core.postings.domain.postings.DuplicatePostingError
 import hireline.core.postings.domain.postings.EmbeddingVector
 import hireline.core.postings.domain.postings.InvalidPostingError
 import hireline.core.postings.domain.postings.Posting
+import hireline.core.postings.domain.postings.PostingChanges
 import hireline.core.postings.domain.postings.PostingChunk
 import hireline.core.postings.domain.postings.PostingId
 import hireline.core.postings.domain.postings.PostingNotFoundError
@@ -159,7 +160,8 @@ abstract class PostingsContractTest {
             publishedAt(PostingExamples.UPDATED_AT)
             contentHash(PostingExamples.HASH_V2)
         }
-        posting.updateFrom(updatedDetails)
+        val change = posting.updateFrom(updatedDetails)
+        assertEquals(PostingChanges.ContentChanged, change)
         val replacementChunks =
             listOf(
                 postingChunk(posting.id) {
@@ -179,6 +181,60 @@ abstract class PostingsContractTest {
         assertEquals(PostingExamples.INGESTED_AT, reloaded.ingestedAt)
         assertEquals(PostingExamples.UPDATED_AT, reloaded.updatedAt)
         assertEquals(replacementChunks, postings().chunksOf(posting.id))
+    }
+
+    @Test
+    fun `reloaded posting returns Unchanged and preserves updatedAt when applied details match stored state`() {
+        Clock.stoppedAt(PostingExamples.INGESTED_AT)
+        val original =
+            Posting.create(
+                source = PostingExamples.SOURCE_GETONBOARD,
+                externalId = PostingExamples.EXTERNAL_ID_KOTLIN,
+                details = kotlinDetails(),
+            )
+        postings().saveWithChunks(original, listOf(postingChunk(original.id) { chunkIndex(0) }))
+        val reloaded = postings().get(original.id)
+        Clock.stoppedAt(PostingExamples.UPDATED_AT)
+
+        val outcome = reloaded.updateFrom(kotlinDetails())
+
+        assertEquals(PostingChanges.Unchanged, outcome)
+        assertEquals(PostingExamples.INGESTED_AT, reloaded.updatedAt)
+        assertEquals(original.snapshot(), reloaded.snapshot())
+    }
+
+    @Test
+    fun `reloaded posting returns MetadataUpdated and persists updated metadata and updatedAt when contentHash is unchanged`() {
+        Clock.stoppedAt(PostingExamples.INGESTED_AT)
+        val original =
+            Posting.create(
+                source = PostingExamples.SOURCE_GETONBOARD,
+                externalId = PostingExamples.EXTERNAL_ID_KOTLIN,
+                details = kotlinDetails(),
+            )
+        val chunk = postingChunk(original.id) { chunkIndex(0) }
+        postings().saveWithChunks(original, listOf(chunk))
+        val reloaded = postings().get(original.id)
+        Clock.stoppedAt(PostingExamples.UPDATED_AT)
+        val metadataUpdatedDetails =
+            kotlinDetails(
+                tags = listOf("kotlin", "postgresql", "fintech"),
+                minSalary = 6000,
+                maxSalary = 8000,
+            )
+
+        val outcome = reloaded.updateFrom(metadataUpdatedDetails)
+        postings().saveWithChunks(reloaded, listOf(chunk))
+
+        val afterUpdate = postings().get(original.id)
+        assertEquals(PostingChanges.MetadataUpdated, outcome)
+        assertEquals(reloaded.snapshot(), afterUpdate.snapshot())
+        assertEquals(PostingExamples.INGESTED_AT, afterUpdate.ingestedAt)
+        assertEquals(PostingExamples.UPDATED_AT, afterUpdate.updatedAt)
+        assertEquals(listOf("kotlin", "postgresql", "fintech"), afterUpdate.tags)
+        assertEquals(6000, afterUpdate.minSalary)
+        assertEquals(8000, afterUpdate.maxSalary)
+        assertEquals(listOf(chunk), postings().chunksOf(original.id))
     }
 
     @Test
@@ -387,4 +443,26 @@ abstract class PostingsContractTest {
     }
 
     protected abstract fun postings(): Postings
+
+    private fun kotlinDetails(
+        tags: List<String> = listOf("kotlin", "postgresql"),
+        minSalary: Int? = 5500,
+        maxSalary: Int? = 7500,
+    ) = postingDetails {
+        title(PostingExamples.TITLE_KOTLIN)
+        company(PostingExamples.COMPANY_ACME)
+        publicUrl(PostingExamples.URL_KOTLIN)
+        description(PostingExamples.DESCRIPTION_KOTLIN)
+        remote(true)
+        remoteModality("fully_remote")
+        countries(listOf("AR", "CL"))
+        lang("en")
+        seniority("senior")
+        modality("full_time")
+        tags(tags)
+        minSalary(minSalary)
+        maxSalary(maxSalary)
+        publishedAt(PostingExamples.PUBLISHED_AT)
+        contentHash(PostingExamples.HASH_V1)
+    }
 }

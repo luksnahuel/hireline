@@ -63,11 +63,17 @@ private constructor(
     val contentHash: String
         get() = details.contentHash
 
-    fun updateFrom(details: PostingDetails): Boolean {
-        val contentChanged = details.contentHash != contentHash
+    fun updateFrom(details: PostingDetails): PostingChanges {
+        if (details == this.details) return PostingChanges.Unchanged
+        val outcome =
+            if (details.contentHash != contentHash) {
+                PostingChanges.ContentChanged
+            } else {
+                PostingChanges.MetadataUpdated
+            }
         this.details = details
         updatedAt = Clock.now()
-        return contentChanged
+        return outcome
     }
 
     fun validateOwnedChunks(chunks: List<PostingChunk>) {
