@@ -1,15 +1,19 @@
 package hireline.testsupport.testing
 
 import hireline.HirelineApp
+import hireline.platform.embeddings.openai.EmbeddingSettings
 import hireline.platform.llm.chatcompletions.LlmSettings
 import hireline.platform.time.Clock
 import hireline.startup.DatabaseSettings
+import hireline.startup.GetOnBoardSettings
 import hireline.startup.HttpSettings
 import hireline.startup.Settings
 import hireline.testsupport.core.chat.conversations.ConversationExamples
+import hireline.testsupport.core.postings.postings.FakeGetOnBoardServer
 import hireline.testsupport.fixtures.JooqRepositoryProvider
 import hireline.testsupport.fixtures.RepositoryProvider
 import hireline.testsupport.fixtures.ScenarioBuilder
+import hireline.testsupport.platform.embeddings.FakeEmbeddingsProvider
 import hireline.testsupport.platform.llm.FakeLlmProvider
 import java.time.Duration
 import org.jooq.DSLContext
@@ -27,6 +31,12 @@ abstract class ApiTest {
     protected val provider: FakeLlmProvider
         get() = runtime.provider
 
+    protected val embeddingsProvider: FakeEmbeddingsProvider
+        get() = runtime.embeddingsProvider
+
+    protected val getOnBoardServer: FakeGetOnBoardServer
+        get() = runtime.getOnBoardServer
+
     protected val repositories: RepositoryProvider
         get() = runtime.repositories
 
@@ -38,33 +48,56 @@ abstract class ApiTest {
         Clock.stoppedAt(ConversationExamples.DEFAULT_CREATED_AT)
         TestPostgres.truncateAllTables(runtime.dsl)
         provider.forgetEverything()
+        embeddingsProvider.forgetEverything()
+        getOnBoardServer.forgetEverything()
     }
 
     @AfterEach
     fun cleanUpApiTest() {
         provider.forgetEverything()
+        embeddingsProvider.forgetEverything()
+        getOnBoardServer.forgetEverything()
         TestPostgres.truncateAllTables(runtime.dsl)
         Clock.live()
     }
 
     private class SharedRuntime {
         val provider = FakeLlmProvider().apply { start() }
+        val embeddingsProvider = FakeEmbeddingsProvider().apply { start() }
+        val getOnBoardServer = FakeGetOnBoardServer().apply { start() }
         val app =
             HirelineApp.start(
                 Settings(
-                    DatabaseSettings(
-                        TestPostgres.jdbcUrl,
-                        TestPostgres.username,
-                        TestPostgres.password,
-                    ),
-                    HttpSettings(port = 0, heartbeatInterval = Duration.ofMillis(100)),
-                    LlmSettings(
-                        baseUrl = provider.baseUrl,
-                        apiKey = FakeLlmProvider.API_KEY,
-                        model = "fake-model",
-                        firstByteTimeout = Duration.ofMillis(500),
-                        retryWaits = listOf(Duration.ZERO, Duration.ZERO),
-                    ),
+                    database =
+                        DatabaseSettings(
+                            TestPostgres.jdbcUrl,
+                            TestPostgres.username,
+                            TestPostgres.password,
+                        ),
+                    http = HttpSettings(port = 0, heartbeatInterval = Duration.ofMillis(100)),
+                    llm =
+                        LlmSettings(
+                            baseUrl = provider.baseUrl,
+                            apiKey = FakeLlmProvider.API_KEY,
+                            model = "fake-model",
+                            firstByteTimeout = Duration.ofMillis(500),
+                            retryWaits = listOf(Duration.ZERO, Duration.ZERO),
+                        ),
+                    embeddings =
+                        EmbeddingSettings(
+                            baseUrl = embeddingsProvider.baseUrl,
+                            apiKey = FakeEmbeddingsProvider.API_KEY,
+                            model = "bge-m3",
+                            requestTimeout = Duration.ofMillis(500),
+                            retryDelays = listOf(Duration.ZERO, Duration.ZERO),
+                        ),
+                    getOnBoard =
+                        GetOnBoardSettings(
+                            baseUrl = getOnBoardServer.baseUrl,
+                            perPage = 10,
+                            requestTimeout = Duration.ofMillis(500),
+                            retryDelays = listOf(Duration.ZERO, Duration.ZERO),
+                        ),
                 ),
             )
         val api = HirelineApi("http://localhost:${app.port()}")
@@ -78,6 +111,8 @@ abstract class ApiTest {
                     Thread {
                         app.stop()
                         provider.stop()
+                        embeddingsProvider.stop()
+                        getOnBoardServer.stop()
                     },
                 )
         }

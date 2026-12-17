@@ -15,6 +15,7 @@ hikaricp = "7.1.0"
 ktfmt-gradle = "0.29.0"
 jooq = "3.21.10"
 kotlinx-serialization = "1.13.0"
+jsoup = "1.24.1"
 gradle-jooq-plugin = "10.2.1"
 # Docker image for the tests. Keep in sync with compose.yaml.
 pgvector-image = "pgvector/pgvector:0.8.7-pg18-trixie"
@@ -31,6 +32,7 @@ jooq = { module = "org.jooq:jooq", version.ref = "jooq" }
 hikaricp = { module = "com.zaxxer:HikariCP", version.ref = "hikaricp" }
 uuid-creator = { module = "com.github.f4b6a3:uuid-creator", version.ref = "uuid-creator" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }

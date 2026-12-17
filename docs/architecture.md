@@ -20,7 +20,7 @@ From Kamil Grzybek, "Modular Monolith: A Primer" (2019), and Herberto Graça, "E
 
 ## Layers inside a component
 - `domain`: model, value objects, and repository interfaces. A repository is a domain concept, not only a port. It imports nothing outside its own component's domain and the shared kernel.
-- `app`: the contract (commands, queries, DTOs, and return stream models) and command handlers. It imports only its own component's domain and depth-1 `platform` capability contracts (`platform/<capability>/`, excluding `Bus`) directly instead of duplicating them as component ports. Its DTOs are `@Serializable`: they're the wire models, and driving adapters don't copy them.
+- `app`: the contract (commands, queries, DTOs, and return stream models) and command handlers. It imports only its own component's domain, depth-1 `platform` capability contracts (`platform/<capability>/`, excluding `Bus`) directly instead of duplicating them as component ports, `kotlinx.serialization`, and SLF4J logging (`org.slf4j`). Its DTOs are `@Serializable`: they're the wire models, and driving adapters don't copy them.
 - `infrastructure`: driven adapters (repositories and cross-component adapters) and pure-read query handlers. Both may use `platform` and `infrastructure.jooq.generated`.
 
 ## Shared kernel and platform errors

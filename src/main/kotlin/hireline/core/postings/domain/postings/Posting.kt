@@ -18,55 +18,10 @@ private constructor(
     var updatedAt: Instant = updatedAt
         private set
 
-    val title: String
-        get() = details.title
-
-    val company: String
-        get() = details.company
-
-    val publicUrl: String
-        get() = details.publicUrl
-
-    val description: String
-        get() = details.description
-
-    val remote: Boolean
-        get() = details.remote
-
-    val remoteModality: String?
-        get() = details.remoteModality
-
-    val countries: List<String>
-        get() = details.countries
-
-    val lang: String?
-        get() = details.lang
-
-    val seniority: String?
-        get() = details.seniority
-
-    val modality: String?
-        get() = details.modality
-
-    val tags: List<String>
-        get() = details.tags
-
-    val minSalary: Int?
-        get() = details.minSalary
-
-    val maxSalary: Int?
-        get() = details.maxSalary
-
-    val publishedAt: Instant?
-        get() = details.publishedAt
-
-    val contentHash: String
-        get() = details.contentHash
-
     fun updateFrom(details: PostingDetails): PostingChanges {
         if (details == this.details) return PostingChanges.Unchanged
         val outcome =
-            if (details.contentHash != contentHash) {
+            if (details.contentHash != this.details.contentHash) {
                 PostingChanges.ContentChanged
             } else {
                 PostingChanges.MetadataUpdated
@@ -107,8 +62,8 @@ private constructor(
     override fun hashCode() = id.hashCode()
 
     override fun toString() =
-        "Posting(id=$id, source=$source, externalId=$externalId, title=$title, " +
-            "company=$company, contentHash=$contentHash)"
+        "Posting(id=$id, source=$source, externalId=$externalId, title=${details.title}, " +
+            "company=${details.company}, contentHash=${details.contentHash})"
 
     data class Snapshot(
         val id: PostingId,

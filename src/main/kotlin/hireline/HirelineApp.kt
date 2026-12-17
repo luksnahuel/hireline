@@ -9,7 +9,19 @@ import hireline.core.chat.domain.messages.Messages
 import hireline.core.chat.infrastructure.queries.GetConversationHandler
 import hireline.core.chat.infrastructure.repositories.JooqConversations
 import hireline.core.chat.infrastructure.repositories.JooqMessages
+import hireline.core.postings.app.postings.GetPosting
+import hireline.core.postings.app.postings.GetPostings
+import hireline.core.postings.app.postings.IngestPostings
+import hireline.core.postings.app.postings.PostingFeed
+import hireline.core.postings.domain.postings.PostingChunker
+import hireline.core.postings.domain.postings.Postings
+import hireline.core.postings.infrastructure.queries.GetPostingHandler
+import hireline.core.postings.infrastructure.queries.GetPostingsHandler
+import hireline.core.postings.infrastructure.repositories.JooqPostings
+import hireline.core.postings.infrastructure.sources.GetOnBoardPostingFeed
 import hireline.platform.bus.Bus
+import hireline.platform.embeddings.Embeddings
+import hireline.platform.embeddings.openai.OpenAiEmbeddingsClient
 import hireline.platform.llm.ChatClient
 import hireline.platform.llm.chatcompletions.ChatCompletionsClient
 import hireline.startup.Database
@@ -29,31 +41,57 @@ class HirelineApp private constructor(private val webApp: WebApp) : AutoCloseabl
     companion object {
         fun start(settings: Settings): HirelineApp {
             log.info("Starting with {}", settings)
-            val database = Database(settings.database)
-            val chatClient = ChatCompletionsClient(settings.llm)
+            val resources = mutableListOf<AutoCloseable>()
             try {
+                val database = Database(settings.database).also(resources::add)
+                val chatClient = ChatCompletionsClient(settings.llm).also(resources::add)
+                val embeddingsClient =
+                    OpenAiEmbeddingsClient(settings.embeddings).also(resources::add)
+                val postingFeed =
+                    GetOnBoardPostingFeed(
+                            baseUrl =
+                                settings.getOnBoard.baseUrl
+                                    ?: GetOnBoardPostingFeed.DEFAULT_BASE_URL,
+                            perPage =
+                                settings.getOnBoard.perPage
+                                    ?: GetOnBoardPostingFeed.DEFAULT_PER_PAGE,
+                            connectTimeout =
+                                settings.getOnBoard.connectTimeout
+                                    ?: GetOnBoardPostingFeed.DEFAULT_CONNECT_TIMEOUT,
+                            requestTimeout =
+                                settings.getOnBoard.requestTimeout
+                                    ?: GetOnBoardPostingFeed.DEFAULT_REQUEST_TIMEOUT,
+                            retryDelays =
+                                settings.getOnBoard.retryDelays
+                                    ?: GetOnBoardPostingFeed.DEFAULT_RETRY_DELAYS,
+                        )
+                        .also(resources::add)
+
                 database.waitUntilReady()
                 Migrations(database.dataSource).run()
 
-                val conversations = JooqConversations(database.dsl)
-                val messages = JooqMessages(database.dsl)
-                val bus = wireBus(conversations, messages, chatClient, database.dsl)
+                val bus =
+                    wireBus(
+                        conversations = JooqConversations(database.dsl),
+                        messages = JooqMessages(database.dsl),
+                        chatClient = chatClient,
+                        postings = JooqPostings(database.dsl),
+                        postingFeed = postingFeed,
+                        embeddings = embeddingsClient,
+                        database = database.dsl,
+                    )
 
                 val webApp =
                     WebApp(
                             dataSource = database.dataSource,
                             bus = bus,
                             heartbeatInterval = settings.http.heartbeatInterval,
-                            onStopped = {
-                                chatClient.close()
-                                database.close()
-                            },
+                            onStopped = { closeAll(resources) },
                         )
                         .start(settings.http.port)
                 return HirelineApp(webApp)
             } catch (e: Exception) {
-                chatClient.close()
-                database.close()
+                closeAll(resources)
                 throw e
             }
         }
@@ -62,6 +100,9 @@ class HirelineApp private constructor(private val webApp: WebApp) : AutoCloseabl
             conversations: Conversations,
             messages: Messages,
             chatClient: ChatClient,
+            postings: Postings,
+            postingFeed: PostingFeed,
+            embeddings: Embeddings,
             database: DSLContext,
         ): Bus {
             val bus = Bus()
@@ -69,7 +110,22 @@ class HirelineApp private constructor(private val webApp: WebApp) : AutoCloseabl
             bus.register(SendMessage::class, SendMessage.Handler(messages, chatClient))
             bus.register(Regenerate::class, Regenerate.Handler(conversations, messages, chatClient))
             bus.register(GetConversation::class, GetConversationHandler(database))
+            bus.register(
+                IngestPostings::class,
+                IngestPostings.Handler(postingFeed, postings, PostingChunker(), embeddings),
+            )
+            bus.register(GetPostings::class, GetPostingsHandler(database))
+            bus.register(GetPosting::class, GetPostingHandler(database))
             return bus
+        }
+
+        private fun closeAll(resources: List<AutoCloseable>) {
+            for (resource in resources.asReversed()) {
+                runCatching { resource.close() }
+                    .onFailure { error ->
+                        log.warn("Failed to close {}", resource.javaClass.simpleName, error)
+                    }
+            }
         }
 
         private val log = LoggerFactory.getLogger(HirelineApp::class.java)

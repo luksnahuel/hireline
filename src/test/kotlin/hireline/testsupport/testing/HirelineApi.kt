@@ -82,6 +82,53 @@ class HirelineApi(private val baseUrl: String) {
     fun statusOfRegeneratingWithoutEventStream(conversationId: String): Int =
         statusOf(regenerateRequest(conversationId))
 
+    fun ingestPostings(category: String = "programming", maxPages: Int = 5): IngestPostingsJson {
+        val response =
+            http.send(
+                ingestRequest(Json.encodeToString(IngestPostingsBodyJson(category, maxPages)))
+                    .build(),
+                BodyHandlers.ofString(),
+            )
+        assertEquals(200, response.statusCode())
+        return Json.decodeFromString(response.body())
+    }
+
+    fun ingestPostingsWithEmptyBody(): IngestPostingsJson {
+        val response =
+            http.send(
+                request("/postings/ingest").POST(BodyPublishers.noBody()).build(),
+                BodyHandlers.ofString(),
+            )
+        assertEquals(200, response.statusCode())
+        return Json.decodeFromString(response.body())
+    }
+
+    fun ingestPostingsExpectingError(category: String, maxPages: Int): HttpError =
+        errorOf(ingestRequest(Json.encodeToString(IngestPostingsBodyJson(category, maxPages))))
+
+    fun ingestPostingsBodyExpectingError(rawBody: String): HttpError =
+        errorOf(ingestRequest(rawBody))
+
+    fun listPostings(): List<PostingSummaryJson> {
+        val response = http.send(request("/postings").GET().build(), BodyHandlers.ofString())
+        assertEquals(200, response.statusCode())
+        return Json.decodeFromString(response.body())
+    }
+
+    fun readPosting(id: String): PostingDetailJson {
+        val response = http.send(request("/postings/$id").GET().build(), BodyHandlers.ofString())
+        assertEquals(200, response.statusCode())
+        return Json.decodeFromString(response.body())
+    }
+
+    fun readPostingRaw(id: String): String {
+        val response = http.send(request("/postings/$id").GET().build(), BodyHandlers.ofString())
+        assertEquals(200, response.statusCode())
+        return response.body()
+    }
+
+    fun readPostingExpectingError(id: String): HttpError = errorOf(request("/postings/$id").GET())
+
     private fun streamOf(request: HttpRequest.Builder): StreamResult {
         val response = http.send(request.build(), BodyHandlers.ofLines())
         assertEquals(200, response.statusCode())
@@ -116,6 +163,11 @@ class HirelineApi(private val baseUrl: String) {
 
     private fun regenerateRequest(conversationId: String) =
         request("/conversations/$conversationId/regenerate").POST(BodyPublishers.noBody())
+
+    private fun ingestRequest(body: String) =
+        request("/postings/ingest")
+            .header("Content-Type", "application/json")
+            .POST(BodyPublishers.ofString(body))
 
     private fun HttpRequest.Builder.acceptingEventStream() = header("Accept", "text/event-stream")
 
@@ -199,6 +251,74 @@ class HirelineApi(private val baseUrl: String) {
     )
 
     @Serializable data class ErrorJson(val error: String, val message: String)
+
+    @Serializable
+    data class IngestPostingsJson(
+        val fetched: Int,
+        val created: Int,
+        val updated: Int,
+        val unchanged: Int,
+        val failed: Int,
+    )
+
+    @Serializable
+    data class PostingSummaryJson(
+        val id: String,
+        val source: String,
+        val externalId: String,
+        val title: String,
+        val company: String,
+        val publicUrl: String,
+        val remote: Boolean,
+        val remoteModality: String?,
+        val countries: List<String>,
+        val lang: String?,
+        val seniority: String?,
+        val modality: String?,
+        val tags: List<String>,
+        val minSalary: Int?,
+        val maxSalary: Int?,
+        val publishedAt: String?,
+        val ingestedAt: String,
+        val updatedAt: String,
+        val chunkCount: Int,
+    )
+
+    @Serializable
+    data class PostingChunkJson(
+        val id: String,
+        val chunkIndex: Int,
+        val content: String,
+        val embeddingModel: String,
+        val createdAt: String,
+    )
+
+    @Serializable
+    data class PostingDetailJson(
+        val id: String,
+        val source: String,
+        val externalId: String,
+        val title: String,
+        val company: String,
+        val publicUrl: String,
+        val description: String,
+        val remote: Boolean,
+        val remoteModality: String?,
+        val countries: List<String>,
+        val lang: String?,
+        val seniority: String?,
+        val modality: String?,
+        val tags: List<String>,
+        val minSalary: Int?,
+        val maxSalary: Int?,
+        val publishedAt: String?,
+        val contentHash: String,
+        val ingestedAt: String,
+        val updatedAt: String,
+        val chunks: List<PostingChunkJson>,
+    )
+
+    @Serializable private class IngestPostingsBodyJson(val category: String, val maxPages: Int)
 
     @Serializable private class SendMessageJson(val text: String)
 

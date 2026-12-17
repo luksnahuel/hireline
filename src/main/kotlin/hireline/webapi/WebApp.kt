@@ -18,6 +18,7 @@ class WebApp(
         HealthController(dataSource).registerRoutes(config.routes)
         ConversationsController(bus, AnswerSseStreamer(errorResponder, heartbeatInterval))
             .registerRoutes(config.routes)
+        PostingsController(bus).registerRoutes(config.routes)
         errorResponder.registerExceptions(config.routes)
     }
 

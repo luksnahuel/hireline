@@ -1,13 +1,15 @@
 package hireline.startup
 
+import hireline.platform.embeddings.openai.EmbeddingSettings
 import java.time.Duration
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 class SettingsTest {
     @Test
-    fun `parses defaults including 15-second SSE heartbeat and redacts secrets in toString`() {
+    fun `parses defaults including 15-second SSE heartbeat, embeddings, Get on Board, and redacts secrets in toString`() {
         val settings =
             Settings.fromEnv(
                 mapOf(
@@ -22,12 +24,22 @@ class SettingsTest {
 
         assertEquals(HttpSettings.DEFAULT_PORT, settings.http.port)
         assertEquals(Duration.ofSeconds(15), settings.http.heartbeatInterval)
+        assertEquals(Settings.DEFAULT_EMBEDDING_BASE_URL, settings.embeddings.baseUrl)
+        assertEquals(Settings.DEFAULT_EMBEDDING_API_KEY, settings.embeddings.apiKey)
+        assertEquals(Settings.DEFAULT_EMBEDDING_MODEL, settings.embeddings.model)
+        assertEquals(
+            EmbeddingSettings.DEFAULT_EXPECTED_DIMENSIONS,
+            settings.embeddings.expectedDimensions,
+        )
+        assertEquals(EmbeddingSettings.DEFAULT_BATCH_SIZE, settings.embeddings.batchSize)
+        assertNull(settings.getOnBoard.baseUrl)
         assertFalse(settings.toString().contains("super-secret-db-pass"))
         assertFalse(settings.toString().contains("sk-super-secret-key"))
+        assertFalse(settings.toString().contains("ollama"))
     }
 
     @Test
-    fun `overrides HTTP SSE heartbeat interval from HTTP_SSE_HEARTBEAT_SECONDS`() {
+    fun `overrides HTTP SSE heartbeat interval, embedding settings, and Get on Board base URL from env`() {
         val settings =
             Settings.fromEnv(
                 mapOf(
@@ -38,9 +50,26 @@ class SettingsTest {
                     "LLM_API_KEY" to "key",
                     "LLM_MODEL" to "gpt-test",
                     "HTTP_SSE_HEARTBEAT_SECONDS" to "30",
+                    "EMBEDDING_BASE_URL" to "https://embeddings.internal/v1/",
+                    "EMBEDDING_API_KEY" to "emb-super-secret-token",
+                    "EMBEDDING_MODEL" to "text-embedding-3-large",
+                    "EMBEDDING_DIMENSIONS" to "1536",
+                    "EMBEDDING_BATCH_SIZE" to "16",
+                    "EMBEDDING_CONNECT_TIMEOUT_SECONDS" to "5",
+                    "EMBEDDING_REQUEST_TIMEOUT_SECONDS" to "45",
+                    "GETONBOARD_BASE_URL" to "https://staging.getonbrd.com/",
                 ),
             )
 
         assertEquals(Duration.ofSeconds(30), settings.http.heartbeatInterval)
+        assertEquals("https://embeddings.internal/v1", settings.embeddings.baseUrl)
+        assertEquals("emb-super-secret-token", settings.embeddings.apiKey)
+        assertEquals("text-embedding-3-large", settings.embeddings.model)
+        assertEquals(1536, settings.embeddings.expectedDimensions)
+        assertEquals(16, settings.embeddings.batchSize)
+        assertEquals(Duration.ofSeconds(5), settings.embeddings.connectTimeout)
+        assertEquals(Duration.ofSeconds(45), settings.embeddings.requestTimeout)
+        assertEquals("https://staging.getonbrd.com", settings.getOnBoard.baseUrl)
+        assertFalse(settings.toString().contains("emb-super-secret-token"))
     }
 }

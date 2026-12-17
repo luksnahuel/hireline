@@ -11,6 +11,10 @@ internal class Env(private val values: Map<String, String>) {
 
     fun getValue(name: String): String = values.getValue(name)
 
+    fun stringOrNull(name: String): String? = values[name]?.takeIf { it.isNotBlank() }
+
+    fun stringOr(name: String, default: String): String = stringOrNull(name) ?: default
+
     fun intOr(name: String, default: Int): Int {
         val raw = values[name]?.takeIf { it.isNotBlank() } ?: return default
         return requireNotNull(raw.toIntOrNull()) { "$name is not a number: $raw" }

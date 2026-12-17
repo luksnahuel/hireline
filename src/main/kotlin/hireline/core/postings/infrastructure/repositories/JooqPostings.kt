@@ -1,10 +1,8 @@
 package hireline.core.postings.infrastructure.repositories
 
 import hireline.core.postings.domain.postings.DuplicatePostingError
-import hireline.core.postings.domain.postings.EmbeddingVector
 import hireline.core.postings.domain.postings.Posting
 import hireline.core.postings.domain.postings.PostingChunk
-import hireline.core.postings.domain.postings.PostingChunkId
 import hireline.core.postings.domain.postings.PostingDetails
 import hireline.core.postings.domain.postings.PostingId
 import hireline.core.postings.domain.postings.Postings
@@ -20,13 +18,15 @@ import org.jooq.exception.DataAccessException
 import org.postgresql.util.PSQLException
 
 class JooqPostings(private val database: DSLContext) : Postings {
-    override fun findById(id: PostingId): Posting? =
-        database.fetchOne(POSTINGS, POSTINGS.ID.eq(id.value))?.let(::postingOf)
-
     override fun findByExternalId(source: String, externalId: String): Posting? =
         database
             .fetchOne(POSTINGS, POSTINGS.SOURCE.eq(source).and(POSTINGS.EXTERNAL_ID.eq(externalId)))
             ?.let(::postingOf)
+
+    override fun save(posting: Posting) {
+        val snapshot = posting.snapshot()
+        database.transaction { configuration -> upsertPosting(configuration.dsl(), snapshot) }
+    }
 
     override fun saveWithChunks(posting: Posting, chunks: List<PostingChunk>) {
         posting.validateOwnedChunks(chunks)
@@ -41,17 +41,6 @@ class JooqPostings(private val database: DSLContext) : Postings {
                 tx.batchInsert(chunks.map(::chunkRecordOf)).execute()
             }
         }
-    }
-
-    override fun chunksOf(postingId: PostingId): List<PostingChunk> =
-        database
-            .selectFrom(POSTING_CHUNKS)
-            .where(POSTING_CHUNKS.POSTING_ID.eq(postingId.value))
-            .orderBy(POSTING_CHUNKS.CHUNK_INDEX.asc())
-            .fetch(::chunkOf)
-
-    override fun delete(id: PostingId) {
-        database.deleteFrom(POSTINGS).where(POSTINGS.ID.eq(id.value)).execute()
     }
 
     private fun upsertPosting(dsl: DSLContext, snapshot: Posting.Snapshot) {
@@ -143,17 +132,6 @@ class JooqPostings(private val database: DSLContext) : Postings {
                 ingestedAt = record.ingestedAt.toInstant(),
                 updatedAt = record.updatedAt.toInstant(),
             ),
-        )
-
-    private fun chunkOf(record: PostingChunksRecord): PostingChunk =
-        PostingChunk.restore(
-            id = PostingChunkId(record.id),
-            postingId = PostingId(record.postingId),
-            chunkIndex = record.chunkIndex,
-            content = record.content,
-            embeddingModel = record.embeddingModel,
-            embedding = EmbeddingVector(record.embedding.toFloatArray()),
-            createdAt = record.createdAt.toInstant(),
         )
 
     companion object {

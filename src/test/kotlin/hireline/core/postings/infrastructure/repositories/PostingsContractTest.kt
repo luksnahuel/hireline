@@ -7,7 +7,6 @@ import hireline.core.postings.domain.postings.Posting
 import hireline.core.postings.domain.postings.PostingChanges
 import hireline.core.postings.domain.postings.PostingChunk
 import hireline.core.postings.domain.postings.PostingId
-import hireline.core.postings.domain.postings.PostingNotFoundError
 import hireline.core.postings.domain.postings.Postings
 import hireline.platform.time.Clock
 import hireline.testsupport.core.postings.postings.PostingExamples
@@ -23,7 +22,7 @@ import org.junit.jupiter.api.assertThrows
 
 abstract class PostingsContractTest {
     @Test
-    fun `saves a posting with chunks and returns chunks ordered ascending by chunkIndex`() {
+    fun `saves a posting with chunks and stores chunks ordered ascending by chunkIndex`() {
         val posting = posting {
             source(PostingExamples.SOURCE_GETONBOARD)
             externalId(PostingExamples.EXTERNAL_ID_KOTLIN)
@@ -47,8 +46,9 @@ abstract class PostingsContractTest {
 
         postings().saveWithChunks(posting, listOf(chunkTwo, chunkZero, chunkOne))
 
-        assertEquals(posting.snapshot(), postings().findById(posting.id)?.snapshot())
-        assertEquals(listOf(chunkZero, chunkOne, chunkTwo), postings().chunksOf(posting.id))
+        val loaded = postings().findByExternalId(posting.source, posting.externalId)
+        assertEquals(posting.snapshot(), loaded?.snapshot())
+        assertEquals(listOf(chunkZero, chunkOne, chunkTwo), chunksOf(posting.id))
     }
 
     @Test
@@ -73,7 +73,7 @@ abstract class PostingsContractTest {
 
         postings().saveWithChunks(posting, listOf(chunk))
 
-        val loadedChunk = postings().chunksOf(posting.id).single()
+        val loadedChunk = chunksOf(posting.id).single()
         assertEquals(vector, loadedChunk.embedding)
         assertEquals(vector.toFloatList(), loadedChunk.embedding.toFloatList())
     }
@@ -98,22 +98,16 @@ abstract class PostingsContractTest {
                     PostingExamples.SOURCE_LINKEDIN,
                     PostingExamples.EXTERNAL_ID_KOTLIN,
                 )
+        val unknownExternalId =
+            postings().findByExternalId(PostingExamples.SOURCE_GETONBOARD, "missing-external-id")
 
         assertEquals(posting.snapshot(), found?.snapshot())
         assertNull(wrongSource)
+        assertNull(unknownExternalId)
     }
 
     @Test
-    fun `unknown posting id returns null from findById, throws PostingNotFoundError from get, and has empty chunks`() {
-        val unknownId = PostingId()
-
-        assertNull(postings().findById(unknownId))
-        assertThrows<PostingNotFoundError> { postings().get(unknownId) }
-        assertEquals(emptyList<PostingChunk>(), postings().chunksOf(unknownId))
-    }
-
-    @Test
-    fun `saving an existing posting again updates every mutable column and replaces all prior chunks`() {
+    fun `saving an existing posting with chunks updates every mutable column and replaces all prior chunks`() {
         Clock.stoppedAt(PostingExamples.INGESTED_AT)
         val posting = posting {
             source(PostingExamples.SOURCE_GETONBOARD)
@@ -176,11 +170,12 @@ abstract class PostingsContractTest {
 
         postings().saveWithChunks(posting, replacementChunks)
 
-        val reloaded = postings().get(posting.id)
+        val reloaded =
+            requireNotNull(postings().findByExternalId(posting.source, posting.externalId))
         assertEquals(posting.snapshot(), reloaded.snapshot())
         assertEquals(PostingExamples.INGESTED_AT, reloaded.ingestedAt)
         assertEquals(PostingExamples.UPDATED_AT, reloaded.updatedAt)
-        assertEquals(replacementChunks, postings().chunksOf(posting.id))
+        assertEquals(replacementChunks, chunksOf(posting.id))
     }
 
     @Test
@@ -193,7 +188,8 @@ abstract class PostingsContractTest {
                 details = kotlinDetails(),
             )
         postings().saveWithChunks(original, listOf(postingChunk(original.id) { chunkIndex(0) }))
-        val reloaded = postings().get(original.id)
+        val reloaded =
+            requireNotNull(postings().findByExternalId(original.source, original.externalId))
         Clock.stoppedAt(PostingExamples.UPDATED_AT)
 
         val outcome = reloaded.updateFrom(kotlinDetails())
@@ -204,7 +200,7 @@ abstract class PostingsContractTest {
     }
 
     @Test
-    fun `reloaded posting returns MetadataUpdated and persists updated metadata and updatedAt when contentHash is unchanged`() {
+    fun `save updates posting metadata and updatedAt while preserving existing chunks untouched`() {
         Clock.stoppedAt(PostingExamples.INGESTED_AT)
         val original =
             Posting.create(
@@ -212,9 +208,20 @@ abstract class PostingsContractTest {
                 externalId = PostingExamples.EXTERNAL_ID_KOTLIN,
                 details = kotlinDetails(),
             )
-        val chunk = postingChunk(original.id) { chunkIndex(0) }
-        postings().saveWithChunks(original, listOf(chunk))
-        val reloaded = postings().get(original.id)
+        val chunks =
+            listOf(
+                postingChunk(original.id) {
+                    chunkIndex(0)
+                    content(PostingExamples.CHUNK_ABOUT)
+                },
+                postingChunk(original.id) {
+                    chunkIndex(1)
+                    content(PostingExamples.CHUNK_REQUIREMENTS)
+                },
+            )
+        postings().saveWithChunks(original, chunks)
+        val reloaded =
+            requireNotNull(postings().findByExternalId(original.source, original.externalId))
         Clock.stoppedAt(PostingExamples.UPDATED_AT)
         val metadataUpdatedDetails =
             kotlinDetails(
@@ -224,17 +231,18 @@ abstract class PostingsContractTest {
             )
 
         val outcome = reloaded.updateFrom(metadataUpdatedDetails)
-        postings().saveWithChunks(reloaded, listOf(chunk))
+        postings().save(reloaded)
 
-        val afterUpdate = postings().get(original.id)
+        val afterUpdate =
+            requireNotNull(postings().findByExternalId(original.source, original.externalId))
         assertEquals(PostingChanges.MetadataUpdated, outcome)
         assertEquals(reloaded.snapshot(), afterUpdate.snapshot())
         assertEquals(PostingExamples.INGESTED_AT, afterUpdate.ingestedAt)
         assertEquals(PostingExamples.UPDATED_AT, afterUpdate.updatedAt)
-        assertEquals(listOf("kotlin", "postgresql", "fintech"), afterUpdate.tags)
-        assertEquals(6000, afterUpdate.minSalary)
-        assertEquals(8000, afterUpdate.maxSalary)
-        assertEquals(listOf(chunk), postings().chunksOf(original.id))
+        assertEquals(listOf("kotlin", "postgresql", "fintech"), afterUpdate.details.tags)
+        assertEquals(6000, afterUpdate.details.minSalary)
+        assertEquals(8000, afterUpdate.details.maxSalary)
+        assertEquals(chunks, chunksOf(original.id))
     }
 
     @Test
@@ -256,17 +264,18 @@ abstract class PostingsContractTest {
 
         postings().saveWithChunks(minimal, emptyList())
 
-        val reloaded = postings().get(minimal.id)
+        val reloaded =
+            requireNotNull(postings().findByExternalId(minimal.source, minimal.externalId))
         assertEquals(minimal.snapshot(), reloaded.snapshot())
-        assertNull(reloaded.remoteModality)
-        assertEquals(emptyList<String>(), reloaded.countries)
-        assertNull(reloaded.lang)
-        assertNull(reloaded.seniority)
-        assertNull(reloaded.modality)
-        assertEquals(emptyList<String>(), reloaded.tags)
-        assertNull(reloaded.minSalary)
-        assertNull(reloaded.maxSalary)
-        assertNull(reloaded.publishedAt)
+        assertNull(reloaded.details.remoteModality)
+        assertEquals(emptyList<String>(), reloaded.details.countries)
+        assertNull(reloaded.details.lang)
+        assertNull(reloaded.details.seniority)
+        assertNull(reloaded.details.modality)
+        assertEquals(emptyList<String>(), reloaded.details.tags)
+        assertNull(reloaded.details.minSalary)
+        assertNull(reloaded.details.maxSalary)
+        assertNull(reloaded.details.publishedAt)
     }
 
     @Test
@@ -280,8 +289,11 @@ abstract class PostingsContractTest {
 
         postings().saveWithChunks(posting, emptyList())
 
-        assertEquals(posting.snapshot(), postings().findById(posting.id)?.snapshot())
-        assertEquals(emptyList<PostingChunk>(), postings().chunksOf(posting.id))
+        assertEquals(
+            posting.snapshot(),
+            postings().findByExternalId(posting.source, posting.externalId)?.snapshot(),
+        )
+        assertEquals(emptyList<PostingChunk>(), chunksOf(posting.id))
     }
 
     @Test
@@ -304,10 +316,14 @@ abstract class PostingsContractTest {
             postings()
                 .saveWithChunks(duplicate, listOf(postingChunk(duplicate.id) { chunkIndex(0) }))
         }
+        assertThrows<DuplicatePostingError> { postings().save(duplicate) }
 
-        assertEquals(original.snapshot(), postings().findById(original.id)?.snapshot())
-        assertEquals(listOf(originalChunk), postings().chunksOf(original.id))
-        assertNull(postings().findById(duplicate.id))
+        assertEquals(
+            original.snapshot(),
+            postings().findByExternalId(original.source, original.externalId)?.snapshot(),
+        )
+        assertEquals(listOf(originalChunk), chunksOf(original.id))
+        assertEquals(emptyList<PostingChunk>(), chunksOf(duplicate.id))
     }
 
     @Test
@@ -374,30 +390,14 @@ abstract class PostingsContractTest {
             postings().saveWithChunks(updated, duplicateIndexChunks)
         }
 
-        assertEquals(PostingExamples.TITLE_KOTLIN, postings().get(existing.id).title)
-        assertEquals(listOf(originalChunk), postings().chunksOf(existing.id))
+        val reloaded =
+            requireNotNull(postings().findByExternalId(existing.source, existing.externalId))
+        assertEquals(PostingExamples.TITLE_KOTLIN, reloaded.details.title)
+        assertEquals(listOf(originalChunk), chunksOf(existing.id))
     }
 
     @Test
-    fun `deleting a posting removes it and its chunks without affecting other postings, and deleting an unknown id is a no-op`() {
-        val target = posting()
-        val targetChunk = postingChunk(target.id) { chunkIndex(0) }
-        val survivor = posting()
-        val survivorChunk = postingChunk(survivor.id) { chunkIndex(0) }
-        postings().saveWithChunks(target, listOf(targetChunk))
-        postings().saveWithChunks(survivor, listOf(survivorChunk))
-
-        postings().delete(target.id)
-        postings().delete(PostingId())
-
-        assertNull(postings().findById(target.id))
-        assertEquals(emptyList<PostingChunk>(), postings().chunksOf(target.id))
-        assertEquals(survivor.snapshot(), postings().findById(survivor.id)?.snapshot())
-        assertEquals(listOf(survivorChunk), postings().chunksOf(survivor.id))
-    }
-
-    @Test
-    fun `chunksOf returns only chunks belonging to the requested posting`() {
+    fun `chunks are isolated to the posting that owns them`() {
         val first = posting()
         val firstChunk =
             postingChunk(first.id) {
@@ -413,8 +413,8 @@ abstract class PostingsContractTest {
         postings().saveWithChunks(first, listOf(firstChunk))
         postings().saveWithChunks(second, listOf(secondChunk))
 
-        assertEquals(listOf(firstChunk), postings().chunksOf(first.id))
-        assertEquals(listOf(secondChunk), postings().chunksOf(second.id))
+        assertEquals(listOf(firstChunk), chunksOf(first.id))
+        assertEquals(listOf(secondChunk), chunksOf(second.id))
     }
 
     @Test
@@ -427,14 +427,19 @@ abstract class PostingsContractTest {
         val chunk = postingChunk(posting.id) { chunkIndex(0) }
         postings().saveWithChunks(posting, listOf(chunk))
 
-        val firstRead = postings().get(posting.id)
-        val secondRead = postings().get(posting.id)
+        val firstRead =
+            requireNotNull(postings().findByExternalId(posting.source, posting.externalId))
+        val secondRead =
+            requireNotNull(postings().findByExternalId(posting.source, posting.externalId))
 
         firstRead.updateFrom(postingDetails { title(PostingExamples.TITLE_UPDATED) })
 
         assertNotSame(posting, firstRead)
         assertNotSame(firstRead, secondRead)
-        assertEquals(PostingExamples.TITLE_KOTLIN, postings().get(posting.id).title)
+        assertEquals(
+            PostingExamples.TITLE_KOTLIN,
+            postings().findByExternalId(posting.source, posting.externalId)?.details?.title,
+        )
     }
 
     @AfterEach
@@ -443,6 +448,8 @@ abstract class PostingsContractTest {
     }
 
     protected abstract fun postings(): Postings
+
+    protected abstract fun chunksOf(postingId: PostingId): List<PostingChunk>
 
     private fun kotlinDetails(
         tags: List<String> = listOf("kotlin", "postgresql"),

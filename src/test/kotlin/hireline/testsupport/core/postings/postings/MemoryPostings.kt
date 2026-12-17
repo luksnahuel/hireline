@@ -10,16 +10,30 @@ class MemoryPostings : Postings {
     private val postingsById = LinkedHashMap<PostingId, Posting.Snapshot>()
     private val chunksByPostingId = LinkedHashMap<PostingId, List<PostingChunk>>()
 
-    override fun findById(id: PostingId): Posting? = postingsById[id]?.let(Posting::from)
-
     override fun findByExternalId(source: String, externalId: String): Posting? =
         postingsById.values
             .firstOrNull { it.source == source && it.externalId == externalId }
             ?.let(Posting::from)
 
+    override fun save(posting: Posting) {
+        val snapshot = posting.snapshot()
+        ensureUniqueExternalId(snapshot)
+        postingsById[snapshot.id] = snapshot
+    }
+
     override fun saveWithChunks(posting: Posting, chunks: List<PostingChunk>) {
         posting.validateOwnedChunks(chunks)
         val snapshot = posting.snapshot()
+        ensureUniqueExternalId(snapshot)
+        postingsById[snapshot.id] = snapshot
+        chunksByPostingId[snapshot.id] = chunks.sortedBy { it.chunkIndex }
+    }
+
+    fun all(): List<Posting> = postingsById.values.map(Posting::from)
+
+    fun chunksOf(postingId: PostingId): List<PostingChunk> = chunksByPostingId[postingId].orEmpty()
+
+    private fun ensureUniqueExternalId(snapshot: Posting.Snapshot) {
         val duplicateExists =
             postingsById.values.any { existing ->
                 existing.id != snapshot.id &&
@@ -29,15 +43,5 @@ class MemoryPostings : Postings {
         if (duplicateExists) {
             throw DuplicatePostingError(snapshot.source, snapshot.externalId)
         }
-        postingsById[snapshot.id] = snapshot
-        chunksByPostingId[snapshot.id] = chunks.sortedBy { it.chunkIndex }
-    }
-
-    override fun chunksOf(postingId: PostingId): List<PostingChunk> =
-        chunksByPostingId[postingId].orEmpty()
-
-    override fun delete(id: PostingId) {
-        postingsById.remove(id)
-        chunksByPostingId.remove(id)
     }
 }

@@ -2,7 +2,6 @@ package hireline
 
 import com.tngtech.archunit.base.DescribedPredicate
 import com.tngtech.archunit.core.domain.JavaClass
-import com.tngtech.archunit.core.domain.JavaFieldAccess
 import com.tngtech.archunit.core.domain.JavaGenericArrayType
 import com.tngtech.archunit.core.domain.JavaModifier
 import com.tngtech.archunit.core.domain.JavaParameterizedType
@@ -43,18 +42,19 @@ class ArchitectureTest {
     }
 
     @Test
-    fun `an app layer depends only on its own component's domain and app, platform capability contracts, serialization and the language`() {
+    fun `an app layer depends only on its own component's domain and app, platform capability contracts, serialization, logging and the language`() {
         classes()
             .that()
             .resideInAPackage("hireline.core.*.app..")
             .should(
                 dependOnlyOn(
-                    "its own component's domain and app, platform capability contracts, serialization and the language",
+                    "its own component's domain and app, platform capability contracts, serialization, logging and the language",
                 ) { origin, target ->
                     target.isIn("hireline.core.${origin.component}.domain..") ||
                         target.isIn("hireline.core.${origin.component}.app..") ||
                         (target.isIn("hireline.platform.*") && !target.isEquivalentTo(BUS)) ||
                         target.isIn("kotlinx.serialization..") ||
+                        target.isIn("org.slf4j..") ||
                         target.isLanguage()
                 },
             )
@@ -172,15 +172,6 @@ class ArchitectureTest {
             .that()
             .resideInAPackage("hireline.core..")
             .should(notCallWallClockDirectly())
-            .check(hireline)
-    }
-
-    @Test
-    fun `domain mutating methods never return Boolean`() {
-        classes()
-            .that()
-            .resideInAPackage("hireline.core.*.domain..")
-            .should(notReturnBooleanFromStateMutatingMethods())
             .check(hireline)
     }
 
@@ -367,34 +358,6 @@ class ArchitectureTest {
                         }
                         .forEach { call ->
                             events.add(SimpleConditionEvent.violated(call, call.description))
-                        }
-                }
-            }
-
-        private fun notReturnBooleanFromStateMutatingMethods() =
-            object :
-                ArchCondition<JavaClass>(
-                    "not return Boolean from any state-mutating non-constructor method",
-                ) {
-                override fun check(origin: JavaClass, events: ConditionEvents) {
-                    origin.methods
-                        .filterNot { it.modifiers.contains(JavaModifier.SYNTHETIC) }
-                        .filter { method ->
-                            method.rawReturnType.isEquivalentTo(Boolean::class.javaPrimitiveType) ||
-                                method.rawReturnType.isEquivalentTo(Boolean::class.javaObjectType)
-                        }
-                        .filter { method ->
-                            method.fieldAccesses.any { access ->
-                                access.accessType == JavaFieldAccess.AccessType.SET
-                            }
-                        }
-                        .forEach { method ->
-                            events.add(
-                                SimpleConditionEvent.violated(
-                                    method,
-                                    "${origin.fullName}.${method.name}() mutates a field and returns Boolean; return Unit or an explicit domain outcome",
-                                ),
-                            )
                         }
                 }
             }

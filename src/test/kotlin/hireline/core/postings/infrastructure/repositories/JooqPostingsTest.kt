@@ -2,9 +2,13 @@ package hireline.core.postings.infrastructure.repositories
 
 import hireline.core.postings.domain.postings.EmbeddingVector
 import hireline.core.postings.domain.postings.Posting
+import hireline.core.postings.domain.postings.PostingChunk
+import hireline.core.postings.domain.postings.PostingChunkId
+import hireline.core.postings.domain.postings.PostingId
 import hireline.core.postings.domain.postings.Postings
 import hireline.infrastructure.jooq.generated.Tables.POSTINGS
 import hireline.infrastructure.jooq.generated.Tables.POSTING_CHUNKS
+import hireline.infrastructure.jooq.generated.tables.records.PostingChunksRecord
 import hireline.testsupport.core.postings.postings.PostingExamples
 import hireline.testsupport.core.postings.postings.posting
 import hireline.testsupport.core.postings.postings.postingChunk
@@ -58,10 +62,11 @@ class JooqPostingsTest : PostingsContractTest() {
             postings().saveWithChunks(updated, listOf(validReplacement, wrongDimensionChunk))
         }
 
-        val reloaded = postings().get(original.id)
-        assertEquals(PostingExamples.TITLE_KOTLIN, reloaded.title)
-        assertEquals(PostingExamples.HASH_V1, reloaded.contentHash)
-        assertEquals(originalChunks, postings().chunksOf(original.id))
+        val reloaded =
+            requireNotNull(postings().findByExternalId(original.source, original.externalId))
+        assertEquals(PostingExamples.TITLE_KOTLIN, reloaded.details.title)
+        assertEquals(PostingExamples.HASH_V1, reloaded.details.contentHash)
+        assertEquals(originalChunks, chunksOf(original.id))
     }
 
     @Test
@@ -86,6 +91,24 @@ class JooqPostingsTest : PostingsContractTest() {
     }
 
     override fun postings(): Postings = db.repositories.postings
+
+    override fun chunksOf(postingId: PostingId): List<PostingChunk> =
+        db.dsl
+            .selectFrom(POSTING_CHUNKS)
+            .where(POSTING_CHUNKS.POSTING_ID.eq(postingId.value))
+            .orderBy(POSTING_CHUNKS.CHUNK_INDEX.asc())
+            .fetch(::chunkOf)
+
+    private fun chunkOf(record: PostingChunksRecord): PostingChunk =
+        PostingChunk.restore(
+            id = PostingChunkId(record.id),
+            postingId = PostingId(record.postingId),
+            chunkIndex = record.chunkIndex,
+            content = record.content,
+            embeddingModel = record.embeddingModel,
+            embedding = EmbeddingVector(record.embedding.toFloatArray()),
+            createdAt = record.createdAt.toInstant(),
+        )
 
     @JvmField @RegisterExtension val db = DbTestExtension()
 }
