@@ -3,6 +3,7 @@ package hireline
 import com.tngtech.archunit.base.DescribedPredicate
 import com.tngtech.archunit.core.domain.JavaClass
 import com.tngtech.archunit.core.domain.JavaGenericArrayType
+import com.tngtech.archunit.core.domain.JavaMethod
 import com.tngtech.archunit.core.domain.JavaModifier
 import com.tngtech.archunit.core.domain.JavaParameterizedType
 import com.tngtech.archunit.core.domain.JavaType
@@ -26,6 +27,7 @@ import hireline.platform.errors.UpstreamError
 import hireline.platform.time.Clock
 import io.javalin.config.RoutesConfig
 import kotlinx.serialization.Serializable
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Tags
@@ -424,6 +426,56 @@ class ArchitectureTest {
             .check(hirelineTests)
     }
 
+    @Test
+    fun `enums in hireline use plural names`() {
+        classes()
+            .that()
+            .resideInAPackage("hireline..")
+            .and(notInGeneratedJooq)
+            .and(isEnumClass)
+            .should()
+            .haveSimpleNameEndingWith("s")
+            .check(hireline)
+    }
+
+    @Test
+    fun `Jooq repositories never invoke DomainError-throwing methods on domain enums`() {
+        classes()
+            .that()
+            .resideInAPackage(REPOSITORY_PACKAGES)
+            .and()
+            .haveSimpleNameStartingWith("Jooq")
+            .should(notParseDatabaseEnumsWithDomainErrors())
+            .check(hireline)
+    }
+
+    @Test
+    fun `every method declared on a domain repository interface is called by production code`() {
+        assertTrue(repositoryInterfaces.isNotEmpty(), "Expected at least one domain repository")
+        classes()
+            .that(isRepositoryInterface)
+            .should(haveProductionCallersForEveryDeclaredMethod())
+            .check(hireline)
+    }
+
+    @Test
+    fun `every domain repository has ContractTest, MemoryTest, and JooqTest`() {
+        assertTrue(repositoryInterfaces.isNotEmpty(), "Expected at least one domain repository")
+        assertTrue(hirelineTests.isNotEmpty(), "Expected test classes to be imported")
+        val testNames = hirelineTests.map { it.simpleName }.toSet()
+        val missing = mutableListOf<String>()
+        for (repo in repositoryInterfaces) {
+            val plural = repo.simpleName
+            for (expected in
+                listOf("${plural}ContractTest", "Memory${plural}Test", "Jooq${plural}Test")) {
+                if (expected !in testNames) {
+                    missing += "${repo.fullName} missing $expected"
+                }
+            }
+        }
+        assertEquals(emptyList<String>(), missing, "Missing repository test-pyramid coverage")
+    }
+
     companion object {
         private const val SHARED_KERNEL = "hireline.core.sharedkernel.."
         private const val GENERATED_JOOQ = "hireline.infrastructure.jooq.generated.."
@@ -522,6 +574,16 @@ class ArchitectureTest {
             object : DescribedPredicate<JavaClass>("a concrete class") {
                 override fun test(input: JavaClass) =
                     !input.isInterface && !input.modifiers.contains(JavaModifier.ABSTRACT)
+            }
+
+        private val isEnumClass =
+            object : DescribedPredicate<JavaClass>("an enum class") {
+                override fun test(input: JavaClass) = input.isEnum
+            }
+
+        private val isRepositoryInterface =
+            object : DescribedPredicate<JavaClass>("a domain repository interface") {
+                override fun test(input: JavaClass) = input in repositoryInterfaces
             }
 
         private val notInTestSupport =
@@ -1042,6 +1104,90 @@ class ArchitectureTest {
                             ),
                         )
                     }
+                }
+            }
+
+        private fun notParseDatabaseEnumsWithDomainErrors() =
+            object :
+                ArchCondition<JavaClass>(
+                    "not call DomainError-constructing methods on domain enums when mapping DB rows",
+                ) {
+                override fun check(origin: JavaClass, events: ConditionEvents) {
+                    origin.methodCallsFromSelf.forEach { call ->
+                        val owner = call.targetOwner
+                        val isDomainEnumOrCompanion =
+                            owner.isIn(DOMAIN_PACKAGES) &&
+                                (owner.isEnum ||
+                                    owner.enclosingClass.map { it.isEnum }.orElse(false))
+                        if (!isDomainEnumOrCompanion) return@forEach
+
+                        val targetMethods =
+                            owner.methods.filter { method ->
+                                method.name == call.name &&
+                                    method.rawParameterTypes == call.target.rawParameterTypes
+                            }
+                        val throwsDomainError = targetMethods.any { method ->
+                            constructsDomainError(method, mutableSetOf())
+                        }
+                        if (throwsDomainError) {
+                            events.add(
+                                SimpleConditionEvent.violated(
+                                    call,
+                                    "${origin.fullName} calls ${owner.simpleName}.${call.name} which throws DomainError; map DB enum columns with an exhaustive when throwing IllegalStateException",
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+
+        private fun constructsDomainError(
+            method: JavaMethod,
+            visited: MutableSet<String>,
+        ): Boolean {
+            if (!visited.add(method.fullName)) return false
+            if (
+                method.constructorCallsFromSelf.any {
+                    it.targetOwner.isAssignableTo(DomainError::class.java)
+                }
+            ) {
+                return true
+            }
+            return method.methodCallsFromSelf
+                .filter { it.targetOwner == method.owner }
+                .any { internalCall ->
+                    method.owner.methods
+                        .filter {
+                            it.name == internalCall.name &&
+                                it.rawParameterTypes == internalCall.target.rawParameterTypes
+                        }
+                        .any { constructsDomainError(it, visited) }
+                }
+        }
+
+        private fun haveProductionCallersForEveryDeclaredMethod() =
+            object :
+                ArchCondition<JavaClass>(
+                    "have at least one production caller for every declared method",
+                ) {
+                override fun check(origin: JavaClass, events: ConditionEvents) {
+                    origin.methods
+                        .filterNot { it.modifiers.contains(JavaModifier.SYNTHETIC) }
+                        .filterNot { it.name.endsWith("\$default") }
+                        .forEach { method ->
+                            val hasProductionCaller =
+                                method.callsOfSelf.any { call ->
+                                    !call.originOwner.isIn(REPOSITORY_PACKAGES)
+                                }
+                            if (!hasProductionCaller) {
+                                events.add(
+                                    SimpleConditionEvent.violated(
+                                        method,
+                                        "Repository method ${origin.simpleName}.${method.name} has no production caller",
+                                    ),
+                                )
+                            }
+                        }
                 }
             }
 
