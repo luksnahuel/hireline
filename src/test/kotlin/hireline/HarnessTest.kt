@@ -122,6 +122,46 @@ class HarnessTest {
         assertEquals(emptyList<String>(), leaks, "Project-specific domain terms leaked into skills")
     }
 
+    @Test
+    fun `JDK version stays in sync across sdkmanrc, CI workflow, and Gradle version catalog`() {
+        val sdkmanVersion =
+            SDKMAN_JAVA_REGEX.find(SDKMANRC.readText())?.groupValues?.get(1)
+                ?: error("Missing java=... entry in .sdkmanrc")
+        val ciVersion =
+            CI_JAVA_REGEX.find(CI_WORKFLOW.readText())?.groupValues?.get(1)
+                ?: error("Missing java-version in .github/workflows/ci.yml")
+        val gradleJdkMajor =
+            TOML_JDK_REGEX.find(LIBS_VERSIONS_TOML.readText())?.groupValues?.get(1)
+                ?: error("Missing jdk version in gradle/libs.versions.toml")
+
+        assertEquals(
+            sdkmanVersion.substringBefore('-'),
+            ciVersion,
+            ".sdkmanrc and .github/workflows/ci.yml JDK versions drifted",
+        )
+        assertEquals(
+            gradleJdkMajor,
+            ciVersion.substringBefore('.'),
+            "gradle/libs.versions.toml jdk major version drifted from CI JDK version",
+        )
+    }
+
+    @Test
+    fun `pgvector image tag stays in sync across Gradle version catalog and compose yaml`() {
+        val tomlImage =
+            TOML_PGVECTOR_REGEX.find(LIBS_VERSIONS_TOML.readText())?.groupValues?.get(1)
+                ?: error("Missing pgvector-image in gradle/libs.versions.toml")
+        val composeImage =
+            COMPOSE_IMAGE_REGEX.find(COMPOSE_YAML.readText())?.groupValues?.get(1)
+                ?: error("Missing postgres image in compose.yaml")
+
+        assertEquals(
+            tomlImage,
+            composeImage,
+            "gradle/libs.versions.toml pgvector-image drifted from compose.yaml",
+        )
+    }
+
     private fun markdownFilesUnder(directory: Path): List<Path> =
         Files.walk(directory).use { stream ->
             stream.filter { Files.isRegularFile(it) && it.name.endsWith(".md") }.toList()
@@ -147,6 +187,10 @@ class HarnessTest {
         private val SHAPES_MD: Path = DOCS_DIR.resolve("shapes.md")
         private val CLAUDE_SKILLS_DIR: Path = REPO_ROOT.resolve(".claude/skills")
         private val AGENTS_SKILLS_DIR: Path = REPO_ROOT.resolve(".agents/skills")
+        private val SDKMANRC: Path = REPO_ROOT.resolve(".sdkmanrc")
+        private val CI_WORKFLOW: Path = REPO_ROOT.resolve(".github/workflows/ci.yml")
+        private val LIBS_VERSIONS_TOML: Path = REPO_ROOT.resolve("gradle/libs.versions.toml")
+        private val COMPOSE_YAML: Path = REPO_ROOT.resolve("compose.yaml")
 
         private val AGENTS_INCLUDE_REGEX = Regex("""(?m)^@\[[^]]+]\((docs/[^)]+)\)""")
         private val AT_AGENTS_IMPORT_REGEX = Regex("""(?m)^@AGENTS\.md\s*$""")
@@ -154,6 +198,11 @@ class HarnessTest {
         private val FENCED_CODE_BLOCK_REGEX = Regex("""(?s)```.*?```""")
         private val MARKDOWN_LINK_REGEX = Regex("""\[[^]]+]\(([^)]+)\)""")
         private val SKILL_PATH_REGEX = Regex("""\.claude/skills/([a-z0-9-]+)/""")
+        private val SDKMAN_JAVA_REGEX = Regex("""(?m)^java=(\S+)\s*$""")
+        private val CI_JAVA_REGEX = Regex("""(?m)^\s*java-version:\s*(\S+)\s*$""")
+        private val TOML_JDK_REGEX = Regex("""(?m)^jdk\s*=\s*"([^"]+)"\s*$""")
+        private val TOML_PGVECTOR_REGEX = Regex("""(?m)^pgvector-image\s*=\s*"([^"]+)"\s*$""")
+        private val COMPOSE_IMAGE_REGEX = Regex("""(?m)^\s*image:\s*(\S+)\s*$""")
         private val FORBIDDEN_SKILL_TERMS =
             Regex(
                 """(?i)(hireline|conversation|chatcompletions|posting|digest)|\b(MessageId|MemoryMessages|JooqMessages|SendMessage|Regenerate)\b""",

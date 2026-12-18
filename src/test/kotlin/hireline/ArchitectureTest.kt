@@ -16,11 +16,21 @@ import com.tngtech.archunit.lang.SimpleConditionEvent
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses
 import hireline.core.sharedkernel.DomainError
+import hireline.core.sharedkernel.Id
 import hireline.platform.bus.Bus
 import hireline.platform.bus.Command
+import hireline.platform.bus.CommandHandler
 import hireline.platform.bus.Query
+import hireline.platform.bus.QueryHandler
+import hireline.platform.errors.UpstreamError
 import hireline.platform.time.Clock
+import io.javalin.config.RoutesConfig
+import kotlinx.serialization.Serializable
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Tags
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
 
 class ArchitectureTest {
     @Test
@@ -247,11 +257,200 @@ class ArchitectureTest {
             .check(hireline)
     }
 
+    @Test
+    fun `every generated jOOQ table has an owning component and components access only their own tables`() {
+        classes()
+            .that()
+            .resideInAPackage(GENERATED_JOOQ_TABLES)
+            .and(isTopLevelClass)
+            .should(haveDeclaredTableOwner())
+            .check(hireline)
+
+        classes()
+            .that()
+            .resideInAPackage("hireline.core.*..")
+            .should(accessOnlyOwnComponentJooqTables())
+            .check(hireline)
+    }
+
+    @Test
+    fun `DTOs are annotated Serializable, live in models packages, and never expose domain types`() {
+        classes()
+            .that()
+            .resideInAnyPackage("hireline.core.*.app..", "hireline.platform.bus..")
+            .and()
+            .haveSimpleNameEndingWith("Dto")
+            .should()
+            .beAnnotatedWith(Serializable::class.java)
+            .check(hireline)
+
+        classes()
+            .that()
+            .resideInAPackage("hireline.core.*.app..")
+            .and()
+            .haveSimpleNameEndingWith("Dto")
+            .should(resideInModelsAndNotExposeDomainTypes())
+            .check(hireline)
+    }
+
+    @Test
+    fun `Settings classes with secret fields override toString without reading those secrets`() {
+        classes()
+            .that()
+            .resideInAPackage("hireline..")
+            .and(notInGeneratedJooq)
+            .and()
+            .haveSimpleNameEndingWith("Settings")
+            .should(redactSecretFieldsInToString())
+            .check(hireline)
+    }
+
+    @Test
+    fun `typed Ids extend Id, reside in domain packages, and end with Id`() {
+        classes()
+            .that()
+            .areAssignableTo(Id::class.java)
+            .and(notSharedKernelId)
+            .should()
+            .resideInAPackage(DOMAIN_PACKAGES)
+            .andShould()
+            .haveSimpleNameEndingWith("Id")
+            .check(hireline)
+    }
+
+    @Test
+    fun `pure-read QueryHandlers reside in infrastructure queries and never depend on aggregates or repositories`() {
+        classes()
+            .that()
+            .implement(QueryHandler::class.java)
+            .and(isConcreteClass)
+            .should(bePureReadQueryHandler())
+            .check(hireline)
+    }
+
+    @Test
+    fun `CommandHandlers reside as nested Handler classes inside their concrete Command in app`() {
+        classes()
+            .that()
+            .implement(CommandHandler::class.java)
+            .and(isConcreteClass)
+            .should(beNestedInsideCommandInApp())
+            .check(hireline)
+    }
+
+    @Test
+    fun `platform errors extend UpstreamError and follow the Error naming rule`() {
+        classes()
+            .that()
+            .resideInAPackage("hireline.platform..")
+            .and()
+            .haveSimpleNameEndingWith("Error")
+            .should()
+            .beAssignableTo(UpstreamError::class.java)
+            .check(hireline)
+
+        classes()
+            .that()
+            .areAssignableTo(UpstreamError::class.java)
+            .should()
+            .haveSimpleNameEndingWith("Error")
+            .check(hireline)
+
+        noClasses()
+            .that()
+            .resideInAPackage("hireline.platform..")
+            .should()
+            .haveSimpleNameEndingWith("Exception")
+            .check(hireline)
+    }
+
+    @Test
+    fun `webapi Controllers reside in root webapi and expose registerRoutes`() {
+        classes()
+            .that()
+            .resideInAPackage("hireline..")
+            .and(notInGeneratedJooq)
+            .and()
+            .haveSimpleNameEndingWith("Controller")
+            .should(resideInRootWebApiAndRegisterRoutes())
+            .check(hireline)
+    }
+
+    @Test
+    fun `tests never redirect System out or System err`() {
+        assertTrue(hirelineTests.isNotEmpty(), "Expected test classes to be imported")
+        classes()
+            .that()
+            .resideInAPackage("hireline..")
+            .should(notRedirectStandardStreams())
+            .check(hirelineTests)
+    }
+
+    @Test
+    fun `tests using Postgres or API runtime carry the slow tag`() {
+        assertTrue(hirelineTests.isNotEmpty(), "Expected test classes to be imported")
+        classes()
+            .that()
+            .resideInAPackage("hireline..")
+            .and(notInTestSupport)
+            .and(isExecutableTestClass)
+            .should(tagSlowWhenUsingPostgresOrApiRuntime())
+            .check(hirelineTests)
+    }
+
+    @Test
+    fun `platform tests stay isolated from core components and generated jOOQ`() {
+        assertTrue(hirelineTests.isNotEmpty(), "Expected test classes to be imported")
+        noClasses()
+            .that()
+            .resideInAPackage("hireline.platform..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage("hireline.core..", GENERATED_JOOQ)
+            .check(hirelineTests)
+    }
+
+    @Test
+    fun `Memory repositories never depend on jOOQ or generated tables`() {
+        assertTrue(hirelineTests.isNotEmpty(), "Expected test classes to be imported")
+        noClasses()
+            .that()
+            .resideInAPackage("hireline.testsupport..")
+            .and()
+            .haveSimpleNameStartingWith("Memory")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage("org.jooq..", GENERATED_JOOQ)
+            .check(hirelineTests)
+    }
+
     companion object {
         private const val SHARED_KERNEL = "hireline.core.sharedkernel.."
         private const val GENERATED_JOOQ = "hireline.infrastructure.jooq.generated.."
+        private const val GENERATED_JOOQ_TABLES = "hireline.infrastructure.jooq.generated.tables"
+        private const val GENERATED_JOOQ_RECORDS =
+            "hireline.infrastructure.jooq.generated.tables.records"
+        private const val GENERATED_JOOQ_TABLES_INDEX =
+            "hireline.infrastructure.jooq.generated.Tables"
         private const val DOMAIN_PACKAGES = "hireline.core.*.domain.."
+        private const val APP_MODELS_PACKAGES = "hireline.core.*.app.*.models"
+        private const val QUERY_HANDLER_PACKAGES = "hireline.core.*.infrastructure.queries"
         private const val REPOSITORY_PACKAGES = "hireline.core.*.infrastructure.repositories.."
+        private val TABLE_OWNERS =
+            mapOf(
+                "Conversations" to "chat",
+                "Messages" to "chat",
+                "Postings" to "postings",
+                "PostingChunks" to "postings",
+            )
+        private val SECRET_FIELD_REGEX = Regex("(?i)(password|apikey|secret|token|credential)")
+        private val SLOW_TEST_INFRA_CLASSES =
+            setOf(
+                "hireline.testsupport.testing.TestPostgres",
+                "hireline.testsupport.testing.DbTestExtension",
+                "hireline.testsupport.testing.DbTest",
+                "hireline.testsupport.testing.ApiTest",
+            )
         private val CLOCK = Clock::class.java
         private val BUS = Bus::class.java
         private val LANGUAGE =
@@ -284,6 +483,21 @@ class ArchitectureTest {
                 .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
                 .importPackages("hireline")
 
+        private val hirelineTests =
+            ClassFileImporter()
+                .withImportOption(ImportOption.Predefined.ONLY_INCLUDE_TESTS)
+                .importPackages("hireline")
+
+        private val repositoryInterfaces: Set<JavaClass> by lazy {
+            hireline
+                .filter { clazz ->
+                    !clazz.isIn(GENERATED_JOOQ) && clazz.simpleName.startsWith("Jooq")
+                }
+                .flatMap { it.allRawInterfaces }
+                .filter { it.isIn(DOMAIN_PACKAGES) }
+                .toSet()
+        }
+
         private val notInGeneratedJooq =
             object : DescribedPredicate<JavaClass>("not in generated jOOQ") {
                 override fun test(input: JavaClass) = !input.isIn(GENERATED_JOOQ)
@@ -292,6 +506,40 @@ class ArchitectureTest {
         private val notMainKt =
             object : DescribedPredicate<JavaClass>("not hireline.MainKt") {
                 override fun test(input: JavaClass) = input.fullName != "hireline.MainKt"
+            }
+
+        private val notSharedKernelId =
+            object : DescribedPredicate<JavaClass>("not hireline.core.sharedkernel.Id") {
+                override fun test(input: JavaClass) = !input.isEquivalentTo(Id::class.java)
+            }
+
+        private val isTopLevelClass =
+            object : DescribedPredicate<JavaClass>("a top-level class") {
+                override fun test(input: JavaClass) = !input.isNestedClass
+            }
+
+        private val isConcreteClass =
+            object : DescribedPredicate<JavaClass>("a concrete class") {
+                override fun test(input: JavaClass) =
+                    !input.isInterface && !input.modifiers.contains(JavaModifier.ABSTRACT)
+            }
+
+        private val notInTestSupport =
+            object : DescribedPredicate<JavaClass>("not in hireline.testsupport") {
+                override fun test(input: JavaClass) = !input.isIn("hireline.testsupport..")
+            }
+
+        private val isExecutableTestClass =
+            object : DescribedPredicate<JavaClass>("a concrete JUnit test class") {
+                override fun test(input: JavaClass) =
+                    !input.isInterface &&
+                        !input.modifiers.contains(JavaModifier.ABSTRACT) &&
+                        !input.isAnonymousClass &&
+                        !input.isLocalClass &&
+                        input.allMethods.any {
+                            it.isAnnotatedWith(Test::class.java) ||
+                                it.isAnnotatedWith(ParameterizedTest::class.java)
+                        }
             }
 
         private val isAggregate =
@@ -485,6 +733,312 @@ class ArchitectureTest {
                             SimpleConditionEvent.violated(
                                 origin,
                                 "${origin.fullName} must implement a repository interface from $DOMAIN_PACKAGES",
+                            ),
+                        )
+                    }
+                }
+            }
+
+        private fun haveDeclaredTableOwner() =
+            object : ArchCondition<JavaClass>("have a declared component owner in TABLE_OWNERS") {
+                override fun check(origin: JavaClass, events: ConditionEvents) {
+                    if (origin.simpleName !in TABLE_OWNERS) {
+                        events.add(
+                            SimpleConditionEvent.violated(
+                                origin,
+                                "Generated jOOQ table ${origin.fullName} has no owner declared in ArchitectureTest.TABLE_OWNERS",
+                            ),
+                        )
+                    }
+                }
+            }
+
+        private fun accessOnlyOwnComponentJooqTables() =
+            object : ArchCondition<JavaClass>("access only its own component's jOOQ tables") {
+                override fun check(origin: JavaClass, events: ConditionEvents) {
+                    val component = origin.component
+                    origin.directDependenciesFromSelf
+                        .filter {
+                            it.targetClass.baseComponentType.isIn("$GENERATED_JOOQ_TABLES..")
+                        }
+                        .forEach { dep ->
+                            val target = dep.targetClass.baseComponentType
+                            val tableName = tableNameOf(target) ?: return@forEach
+                            val owner = TABLE_OWNERS[tableName]
+                            if (owner != component) {
+                                events.add(
+                                    SimpleConditionEvent.violated(
+                                        dep,
+                                        "${origin.fullName} (component '$component') accesses jOOQ table '$tableName' owned by '${owner ?: "unowned"}'",
+                                    ),
+                                )
+                            }
+                        }
+
+                    origin.fieldAccessesFromSelf
+                        .filter { it.targetOwner.fullName == GENERATED_JOOQ_TABLES_INDEX }
+                        .forEach { access ->
+                            val tableName = access.target.rawType.simpleName
+                            val owner = TABLE_OWNERS[tableName]
+                            if (owner != component) {
+                                events.add(
+                                    SimpleConditionEvent.violated(
+                                        access,
+                                        "${origin.fullName} (component '$component') accesses Tables.${access.name} owned by '${owner ?: "unowned"}'",
+                                    ),
+                                )
+                            }
+                        }
+                }
+            }
+
+        private fun tableNameOf(target: JavaClass): String? {
+            val topLevel = generateSequence(target) { it.enclosingClass.orElse(null) }.last()
+            return when (topLevel.packageName) {
+                GENERATED_JOOQ_TABLES -> topLevel.simpleName
+                GENERATED_JOOQ_RECORDS -> topLevel.simpleName.removeSuffix("Record")
+                else -> null
+            }
+        }
+
+        private fun resideInModelsAndNotExposeDomainTypes() =
+            object :
+                ArchCondition<JavaClass>("reside in app.*.models and not expose domain types") {
+                override fun check(origin: JavaClass, events: ConditionEvents) {
+                    if (!origin.isIn(APP_MODELS_PACKAGES)) {
+                        events.add(
+                            SimpleConditionEvent.violated(
+                                origin,
+                                "${origin.fullName} must reside in $APP_MODELS_PACKAGES",
+                            ),
+                        )
+                    }
+                    origin.allFields
+                        .filterNot { it.modifiers.contains(JavaModifier.SYNTHETIC) }
+                        .forEach { field ->
+                            referencedClasses(field.type)
+                                .filter { it.isIn(DOMAIN_PACKAGES) }
+                                .forEach { domainClass ->
+                                    events.add(
+                                        SimpleConditionEvent.violated(
+                                            field,
+                                            "${origin.fullName}.${field.name} exposes domain type ${domainClass.fullName}",
+                                        ),
+                                    )
+                                }
+                        }
+                }
+            }
+
+        private fun redactSecretFieldsInToString() =
+            object : ArchCondition<JavaClass>("override toString() without reading secret fields") {
+                override fun check(origin: JavaClass, events: ConditionEvents) {
+                    val secretFields =
+                        origin.fields
+                            .filterNot { it.modifiers.contains(JavaModifier.SYNTHETIC) }
+                            .filter { SECRET_FIELD_REGEX.containsMatchIn(it.name) }
+                    if (secretFields.isEmpty()) return
+
+                    val toStringMethod =
+                        origin.methods.firstOrNull {
+                            it.name == "toString" && it.rawParameterTypes.isEmpty()
+                        }
+                    if (toStringMethod == null) {
+                        events.add(
+                            SimpleConditionEvent.violated(
+                                origin,
+                                "${origin.fullName} declares secret fields ${secretFields.map { it.name }} and must override toString()",
+                            ),
+                        )
+                        return
+                    }
+
+                    val secretNames = secretFields.map { it.name }.toSet()
+                    val secretGetters =
+                        secretNames
+                            .map { name -> "get${name.replaceFirstChar(Char::uppercase)}" }
+                            .toSet()
+
+                    toStringMethod.fieldAccesses
+                        .filter { it.targetOwner == origin && it.name in secretNames }
+                        .forEach { access ->
+                            events.add(
+                                SimpleConditionEvent.violated(
+                                    access,
+                                    "${origin.fullName}.toString() reads secret field '${access.name}'",
+                                ),
+                            )
+                        }
+
+                    toStringMethod.methodCallsFromSelf
+                        .filter { it.targetOwner == origin && it.name in secretGetters }
+                        .forEach { call ->
+                            events.add(
+                                SimpleConditionEvent.violated(
+                                    call,
+                                    "${origin.fullName}.toString() invokes secret getter '${call.name}()'",
+                                ),
+                            )
+                        }
+                }
+            }
+
+        private fun bePureReadQueryHandler() =
+            object :
+                ArchCondition<JavaClass>(
+                    "reside in infrastructure.queries, end with Handler, and not depend on aggregates or repositories",
+                ) {
+                override fun check(origin: JavaClass, events: ConditionEvents) {
+                    if (!origin.isIn(QUERY_HANDLER_PACKAGES)) {
+                        events.add(
+                            SimpleConditionEvent.violated(
+                                origin,
+                                "${origin.fullName} must reside in $QUERY_HANDLER_PACKAGES",
+                            ),
+                        )
+                    }
+                    if (!origin.simpleName.endsWith("Handler")) {
+                        events.add(
+                            SimpleConditionEvent.violated(
+                                origin,
+                                "${origin.fullName} must end with Handler",
+                            ),
+                        )
+                    }
+                    origin.directDependenciesFromSelf.forEach { dep ->
+                        val target = dep.targetClass.baseComponentType
+                        val enclosing = target.enclosingClass.orElse(null)
+                        val forbidden =
+                            isAggregate.test(target) ||
+                                (enclosing != null && isAggregate.test(enclosing)) ||
+                                target in repositoryInterfaces ||
+                                (!target.isIn(GENERATED_JOOQ) &&
+                                    target.simpleName.startsWith("Jooq"))
+                        if (forbidden) {
+                            events.add(
+                                SimpleConditionEvent.violated(
+                                    dep,
+                                    "Pure-read QueryHandler ${origin.fullName} must not depend on aggregate or repository ${target.fullName}",
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+
+        private fun beNestedInsideCommandInApp() =
+            object :
+                ArchCondition<JavaClass>(
+                    "reside in core.*.app as nested Handler inside its Command",
+                ) {
+                override fun check(origin: JavaClass, events: ConditionEvents) {
+                    if (!origin.isIn("hireline.core.*.app..")) {
+                        events.add(
+                            SimpleConditionEvent.violated(
+                                origin,
+                                "${origin.fullName} must reside in hireline.core.*.app..",
+                            ),
+                        )
+                    }
+                    if (origin.simpleName != "Handler") {
+                        events.add(
+                            SimpleConditionEvent.violated(
+                                origin,
+                                "${origin.fullName} must be named Handler",
+                            ),
+                        )
+                    }
+                    val enclosing = origin.enclosingClass.orElse(null)
+                    if (enclosing == null || !enclosing.isAssignableTo(Command::class.java)) {
+                        events.add(
+                            SimpleConditionEvent.violated(
+                                origin,
+                                "${origin.fullName} must be nested inside a Command class",
+                            ),
+                        )
+                    }
+                }
+            }
+
+        private fun resideInRootWebApiAndRegisterRoutes() =
+            object :
+                ArchCondition<JavaClass>(
+                    "reside in root hireline.webapi and declare registerRoutes(RoutesConfig)",
+                ) {
+                override fun check(origin: JavaClass, events: ConditionEvents) {
+                    if (origin.packageName != "hireline.webapi") {
+                        events.add(
+                            SimpleConditionEvent.violated(
+                                origin,
+                                "${origin.fullName} must reside in root hireline.webapi",
+                            ),
+                        )
+                    }
+                    val hasRegisterRoutes =
+                        origin.methods.any { method ->
+                            method.name == "registerRoutes" &&
+                                method.rawParameterTypes.size == 1 &&
+                                method.rawParameterTypes[0].isEquivalentTo(
+                                    RoutesConfig::class.java,
+                                )
+                        }
+                    if (!hasRegisterRoutes) {
+                        events.add(
+                            SimpleConditionEvent.violated(
+                                origin,
+                                "${origin.fullName} must expose registerRoutes(RoutesConfig)",
+                            ),
+                        )
+                    }
+                }
+            }
+
+        private fun notRedirectStandardStreams() =
+            object : ArchCondition<JavaClass>("not call System.setOut or System.setErr") {
+                override fun check(origin: JavaClass, events: ConditionEvents) {
+                    origin.methodCallsFromSelf
+                        .filter { call ->
+                            call.targetOwner.isEquivalentTo(System::class.java) &&
+                                (call.name == "setOut" || call.name == "setErr")
+                        }
+                        .forEach { call ->
+                            events.add(SimpleConditionEvent.violated(call, call.description))
+                        }
+                }
+            }
+
+        private fun tagSlowWhenUsingPostgresOrApiRuntime() =
+            object :
+                ArchCondition<JavaClass>(
+                    "carry @Tag(\"slow\") when referencing TestPostgres, DbTest, or ApiTest",
+                ) {
+                override fun check(origin: JavaClass, events: ConditionEvents) {
+                    val usesSlowInfra =
+                        origin.directDependenciesFromSelf.any {
+                            it.targetClass.baseComponentType.fullName in SLOW_TEST_INFRA_CLASSES
+                        } ||
+                            origin.allRawSuperclasses.any {
+                                it.fullName in SLOW_TEST_INFRA_CLASSES
+                            }
+                    if (!usesSlowInfra) return
+
+                    val hasSlowTag =
+                        (listOf(origin) + origin.allRawSuperclasses).any { clazz ->
+                            val directTag =
+                                clazz.isAnnotatedWith(Tag::class.java) &&
+                                    clazz.getAnnotationOfType(Tag::class.java).value == "slow"
+                            val multiTags =
+                                clazz.isAnnotatedWith(Tags::class.java) &&
+                                    clazz.getAnnotationOfType(Tags::class.java).value.any {
+                                        it.value == "slow"
+                                    }
+                            directTag || multiTags
+                        }
+                    if (!hasSlowTag) {
+                        events.add(
+                            SimpleConditionEvent.violated(
+                                origin,
+                                "${origin.fullName} uses Postgres/API test infrastructure and must carry @Tag(\"slow\")",
                             ),
                         )
                     }

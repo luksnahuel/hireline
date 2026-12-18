@@ -1,6 +1,7 @@
 package hireline.startup
 
 import hireline.platform.embeddings.openai.EmbeddingSettings
+import hireline.platform.llm.chatcompletions.LlmSettings
 import java.time.Duration
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -8,6 +9,19 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 class SettingsTest {
+    @Test
+    fun `individual secret-bearing Settings classes redact secrets in toString`() {
+        val db =
+            DatabaseSettings("jdbc:postgresql://localhost:5432/hireline", "user", "db-secret-42")
+        val llm = LlmSettings("https://llm.example/v1", "sk-llm-secret-99", "gpt-test")
+        val embeddings =
+            EmbeddingSettings("https://emb.example/v1", "sk-emb-secret-77", "text-embedding-3")
+
+        assertFalse(db.toString().contains("db-secret-42"))
+        assertFalse(llm.toString().contains("sk-llm-secret-99"))
+        assertFalse(embeddings.toString().contains("sk-emb-secret-77"))
+    }
+
     @Test
     fun `parses defaults including 15-second SSE heartbeat, embeddings, Get on Board, and redacts secrets in toString`() {
         val settings =

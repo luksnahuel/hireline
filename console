@@ -74,9 +74,14 @@ cmd_db_up() {
 cmd_verify() {
     configure_docker
     ./gradlew build
+    local before_dir
+    before_dir="$(mktemp -d)"
+    trap 'rm -rf "${before_dir:-}"' EXIT
+    if [[ -d src/generated ]]; then
+        cp -R src/generated/. "$before_dir/"
+    fi
     ./gradlew generateJooq
-    git add --intent-to-add src/generated
-    git diff --exit-code src/generated
+    diff -ru "$before_dir" src/generated
 }
 
 usage() {

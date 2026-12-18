@@ -155,10 +155,12 @@ fun Test.configureHarnessInputs() {
     inputs
         .file(layout.projectDirectory.file("CLAUDE.md"))
         .withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.dir(layout.projectDirectory.dir("docs")).withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs
-        .dir(layout.projectDirectory.dir(".claude/skills"))
-        .withPathSensitivity(PathSensitivity.RELATIVE)
+    listOf("docs", ".claude/skills").forEach { path ->
+        val dir = layout.projectDirectory.dir(path)
+        if (dir.asFile.exists()) {
+            inputs.dir(dir).withPathSensitivity(PathSensitivity.RELATIVE)
+        }
+    }
 }
 
 tasks.register<Test>("fastTest") {

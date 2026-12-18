@@ -28,6 +28,9 @@ abstract class ApiTest {
     protected val api: HirelineApi
         get() = runtime.api
 
+    protected val baseUrl: String
+        get() = "http://localhost:${runtime.app.port()}"
+
     protected val provider: FakeLlmProvider
         get() = runtime.provider
 
