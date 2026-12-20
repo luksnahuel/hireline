@@ -155,12 +155,7 @@ fun Test.configureHarnessInputs() {
     inputs
         .file(layout.projectDirectory.file("CLAUDE.md"))
         .withPathSensitivity(PathSensitivity.RELATIVE)
-    listOf("docs", ".claude/skills").forEach { path ->
-        val dir = layout.projectDirectory.dir(path)
-        if (dir.asFile.exists()) {
-            inputs.dir(dir).withPathSensitivity(PathSensitivity.RELATIVE)
-        }
-    }
+    inputs.dir(layout.projectDirectory.dir("docs")).withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 tasks.register<Test>("fastTest") {
@@ -169,6 +164,17 @@ tasks.register<Test>("fastTest") {
     testClassesDirs = sourceSets.test.get().output.classesDirs
     classpath = sourceSets.test.get().runtimeClasspath
     useJUnitPlatform { excludeTags("slow") }
+    configureHarnessInputs()
+    configureTestOutput()
+}
+
+tasks.register<Test>("slowTest") {
+    description = "Runs slow tests (tagged @Tag(\"slow\")) requiring Docker/Postgres."
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform { includeTags("slow") }
+    systemProperty("pgvectorImage", libs.versions.pgvector.image.get())
     configureHarnessInputs()
     configureTestOutput()
 }

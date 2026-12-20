@@ -70,23 +70,26 @@ class HarnessTest {
         val sdkmanVersion =
             SDKMAN_JAVA_REGEX.find(SDKMANRC.readText())?.groupValues?.get(1)
                 ?: error("Missing java=... entry in .sdkmanrc")
-        val ciVersion =
-            CI_JAVA_REGEX.find(CI_WORKFLOW.readText())?.groupValues?.get(1)
-                ?: error("Missing java-version in .github/workflows/ci.yml")
+        val ciVersions =
+            CI_JAVA_REGEX.findAll(CI_WORKFLOW.readText()).map { it.groupValues[1] }.toList()
+        assertTrue(ciVersions.isNotEmpty(), "Missing java-version in .github/workflows/ci.yml")
         val gradleJdkMajor =
             TOML_JDK_REGEX.find(LIBS_VERSIONS_TOML.readText())?.groupValues?.get(1)
                 ?: error("Missing jdk version in gradle/libs.versions.toml")
 
-        assertEquals(
-            sdkmanVersion.substringBefore('-'),
-            ciVersion,
-            ".sdkmanrc and .github/workflows/ci.yml JDK versions drifted",
-        )
-        assertEquals(
-            gradleJdkMajor,
-            ciVersion.substringBefore('.'),
-            "gradle/libs.versions.toml jdk major version drifted from CI JDK version",
-        )
+        val expectedCiVersion = sdkmanVersion.substringBefore('-')
+        for (ciVersion in ciVersions) {
+            assertEquals(
+                expectedCiVersion,
+                ciVersion,
+                ".sdkmanrc and .github/workflows/ci.yml JDK versions drifted",
+            )
+            assertEquals(
+                gradleJdkMajor,
+                ciVersion.substringBefore('.'),
+                "gradle/libs.versions.toml jdk major version drifted from CI JDK version",
+            )
+        }
     }
 
     @Test

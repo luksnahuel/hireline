@@ -35,11 +35,11 @@ cmd_doctor() {
         if docker info >/dev/null 2>&1; then
             echo "[ok] docker daemon reachable (${DOCKER_HOST:-default socket})"
         else
-            echo "[warn] docker installed but daemon unreachable (required for test, jooq, db:up, verify)"
+            echo "[warn] docker installed but daemon unreachable (required for test, test:slow, jooq, jooq:check, db:up, verify)"
             failures=$((failures + 1))
         fi
     else
-        echo "[warn] docker not found on PATH (required for test, jooq, db:up, verify)"
+        echo "[warn] docker not found on PATH (required for test, test:slow, jooq, jooq:check, db:up, verify)"
         failures=$((failures + 1))
     fi
 
@@ -52,6 +52,11 @@ cmd_test_fast() {
     ./gradlew fastTest "$@"
 }
 
+cmd_test_slow() {
+    configure_docker
+    ./gradlew slowTest "$@"
+}
+
 cmd_test() {
     configure_docker
     ./gradlew test "$@"
@@ -61,9 +66,34 @@ cmd_format() {
     ./gradlew ktfmtFormat "$@"
 }
 
+cmd_format_check() {
+    ./gradlew ktfmtCheck "$@"
+}
+
 cmd_jooq() {
     configure_docker
     ./gradlew generateJooq "$@"
+}
+
+JOOQ_CHECK_DIR=""
+
+cleanup_jooq_check_dir() {
+    if [[ -n "$JOOQ_CHECK_DIR" ]]; then
+        rm -rf "$JOOQ_CHECK_DIR"
+        JOOQ_CHECK_DIR=""
+    fi
+}
+
+cmd_jooq_check() {
+    configure_docker
+    JOOQ_CHECK_DIR="$(mktemp -d)"
+    trap cleanup_jooq_check_dir EXIT
+    if [[ -d src/generated ]]; then
+        cp -R src/generated/. "$JOOQ_CHECK_DIR/"
+    fi
+    ./gradlew generateJooq "$@"
+    diff -ru "$JOOQ_CHECK_DIR" src/generated
+    cleanup_jooq_check_dir
 }
 
 cmd_db_up() {
@@ -74,14 +104,7 @@ cmd_db_up() {
 cmd_verify() {
     configure_docker
     ./gradlew build
-    local before_dir
-    before_dir="$(mktemp -d)"
-    trap 'rm -rf "${before_dir:-}"' EXIT
-    if [[ -d src/generated ]]; then
-        cp -R src/generated/. "$before_dir/"
-    fi
-    ./gradlew generateJooq
-    diff -ru "$before_dir" src/generated
+    cmd_jooq_check
 }
 
 usage() {
@@ -89,13 +112,16 @@ usage() {
 Usage: ./console <command> [args...]
 
 Commands:
-  doctor      Check local JDK, Gradle wrapper, and Docker daemon
-  test:fast   Run fast tests (no Docker required)
-  test        Run full test suite (fast + slow tests)
-  format      Format all Kotlin sources with ktfmt
-  jooq        Regenerate jOOQ classes from Flyway migrations
-  db:up       Start local Postgres via docker compose
-  verify      Run full build, ktfmtCheck, all tests, and jOOQ drift check
+  doctor        Check local JDK, Gradle wrapper, and Docker daemon
+  format        Format all Kotlin sources with ktfmt
+  format:check  Check Kotlin formatting with ktfmt
+  test:fast     Run fast tests (no Docker required)
+  test:slow     Run slow tests (Docker required)
+  test          Run full test suite (fast + slow tests)
+  jooq          Regenerate jOOQ classes from Flyway migrations
+  jooq:check    Verify generated jOOQ classes match Flyway migrations
+  db:up         Start local Postgres via docker compose
+  verify        Run full build, ktfmtCheck, all tests, and jOOQ drift check
 EOF
 }
 
@@ -109,10 +135,13 @@ shift
 
 case "$command_name" in
     doctor) cmd_doctor "$@" ;;
-    test:fast) cmd_test_fast "$@" ;;
-    test) cmd_test "$@" ;;
     format) cmd_format "$@" ;;
+    format:check) cmd_format_check "$@" ;;
+    test:fast) cmd_test_fast "$@" ;;
+    test:slow) cmd_test_slow "$@" ;;
+    test) cmd_test "$@" ;;
     jooq) cmd_jooq "$@" ;;
+    jooq:check) cmd_jooq_check "$@" ;;
     db:up) cmd_db_up "$@" ;;
     verify) cmd_verify "$@" ;;
     help|-h|--help) usage ;;
