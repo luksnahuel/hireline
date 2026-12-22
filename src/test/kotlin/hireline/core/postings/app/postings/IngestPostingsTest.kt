@@ -13,6 +13,7 @@ import hireline.platform.errors.UpstreamTimeoutError
 import hireline.platform.time.Clock
 import hireline.testsupport.core.postings.postings.FakePostingFeed
 import hireline.testsupport.core.postings.postings.PostingExamples
+import hireline.testsupport.core.postings.postings.feedPosting
 import hireline.testsupport.fixtures.MemoryRepositoryProvider
 import hireline.testsupport.platform.embeddings.FakeEmbeddings
 import hireline.testsupport.testing.LogCapture
@@ -44,19 +45,18 @@ class IngestPostingsTest {
 
     @Test
     fun `ingests new postings, embeds chunks, and stores postings with ordered chunks`() {
-        val kotlinJob = feedPosting()
-        val platformJob =
-            feedPosting(
-                externalId = PostingExamples.EXTERNAL_ID_PLATFORM,
-                title = PostingExamples.TITLE_PLATFORM,
-                company = PostingExamples.COMPANY_HORIZON,
-                publicUrl = PostingExamples.URL_PLATFORM,
-                sections =
-                    listOf(
-                        PostingSection("About", PostingExamples.DESCRIPTION_PLATFORM),
-                    ),
-                contentHash = PostingExamples.HASH_V2,
-            )
+        val kotlinJob = feedPosting {
+            externalId(PostingExamples.EXTERNAL_ID_KOTLIN)
+            title(PostingExamples.TITLE_KOTLIN)
+        }
+        val platformJob = feedPosting {
+            externalId(PostingExamples.EXTERNAL_ID_PLATFORM)
+            title(PostingExamples.TITLE_PLATFORM)
+            company(PostingExamples.COMPANY_HORIZON)
+            publicUrl(PostingExamples.URL_PLATFORM)
+            description(PostingExamples.DESCRIPTION_PLATFORM)
+            contentHash(PostingExamples.HASH_V2)
+        }
         feed.willReturn(listOf(kotlinJob, platformJob))
         embeddings.willReturnForEachInput(model = PostingExamples.EMBEDDING_MODEL)
         embeddings.willReturnForEachInput(model = PostingExamples.EMBEDDING_MODEL)
@@ -134,7 +134,10 @@ class IngestPostingsTest {
 
     @Test
     fun `metadata-only update saves posting without re-embedding and keeps existing chunks intact`() {
-        val initialJob = feedPosting(tags = listOf("kotlin"), minSalary = 5500)
+        val initialJob = feedPosting {
+            tags(listOf("kotlin"))
+            minSalary(5500)
+        }
         feed.willReturn(listOf(initialJob))
         embeddings.willReturnForEachInput(model = PostingExamples.EMBEDDING_MODEL)
         handler().handle(IngestPostings("programming", maxPages = 1))
@@ -228,7 +231,10 @@ class IngestPostingsTest {
 
     @Test
     fun `deduplicates repeated source and externalId across pages before embedding`() {
-        val original = feedPosting(externalId = PostingExamples.EXTERNAL_ID_KOTLIN)
+        val original = feedPosting {
+            externalId(PostingExamples.EXTERNAL_ID_KOTLIN)
+            title(PostingExamples.TITLE_KOTLIN)
+        }
         val duplicateAcrossPages =
             original.copy(
                 title = PostingExamples.TITLE_UPDATED,
@@ -264,13 +270,12 @@ class IngestPostingsTest {
     fun `logs warning with externalId, counts malformed posting as failed, and continues batch`(
         malformed: FeedPosting,
     ) {
-        val valid =
-            feedPosting(
-                externalId = PostingExamples.EXTERNAL_ID_PLATFORM,
-                title = PostingExamples.TITLE_PLATFORM,
-                company = PostingExamples.COMPANY_HORIZON,
-                publicUrl = PostingExamples.URL_PLATFORM,
-            )
+        val valid = feedPosting {
+            externalId(PostingExamples.EXTERNAL_ID_PLATFORM)
+            title(PostingExamples.TITLE_PLATFORM)
+            company(PostingExamples.COMPANY_HORIZON)
+            publicUrl(PostingExamples.URL_PLATFORM)
+        }
         feed.willReturn(listOf(malformed, valid))
         embeddings.willReturnForEachInput(model = PostingExamples.EMBEDDING_MODEL)
 
@@ -304,14 +309,13 @@ class IngestPostingsTest {
     fun `transient embedding error on a new posting logs warning, skips writing it, and continues batch`(
         transientError: UpstreamError,
     ) {
-        val failingJob = feedPosting(externalId = PostingExamples.EXTERNAL_ID_KOTLIN)
-        val healthyJob =
-            feedPosting(
-                externalId = PostingExamples.EXTERNAL_ID_PLATFORM,
-                title = PostingExamples.TITLE_PLATFORM,
-                company = PostingExamples.COMPANY_HORIZON,
-                publicUrl = PostingExamples.URL_PLATFORM,
-            )
+        val failingJob = feedPosting { externalId(PostingExamples.EXTERNAL_ID_KOTLIN) }
+        val healthyJob = feedPosting {
+            externalId(PostingExamples.EXTERNAL_ID_PLATFORM)
+            title(PostingExamples.TITLE_PLATFORM)
+            company(PostingExamples.COMPANY_HORIZON)
+            publicUrl(PostingExamples.URL_PLATFORM)
+        }
         feed.willReturn(listOf(failingJob, healthyJob))
         embeddings.willFail(transientError)
         embeddings.willReturnForEachInput(model = PostingExamples.EMBEDDING_MODEL)
@@ -405,12 +409,11 @@ class IngestPostingsTest {
     fun `permanent embedding error aborts the batch immediately without embedding remaining postings`(
         permanentError: UpstreamError,
     ) {
-        val firstJob = feedPosting(externalId = PostingExamples.EXTERNAL_ID_KOTLIN)
-        val secondJob =
-            feedPosting(
-                externalId = PostingExamples.EXTERNAL_ID_PLATFORM,
-                title = PostingExamples.TITLE_PLATFORM,
-            )
+        val firstJob = feedPosting { externalId(PostingExamples.EXTERNAL_ID_KOTLIN) }
+        val secondJob = feedPosting {
+            externalId(PostingExamples.EXTERNAL_ID_PLATFORM)
+            title(PostingExamples.TITLE_PLATFORM)
+        }
         feed.willReturn(listOf(firstJob, secondJob))
         embeddings.willFail(permanentError)
         embeddings.willReturnForEachInput(model = PostingExamples.EMBEDDING_MODEL)
@@ -467,39 +470,6 @@ class IngestPostingsTest {
     private lateinit var embeddings: FakeEmbeddings
 
     companion object {
-        private fun feedPosting(
-            source: String = PostingExamples.SOURCE_GETONBOARD,
-            externalId: String = PostingExamples.EXTERNAL_ID_KOTLIN,
-            title: String = PostingExamples.TITLE_KOTLIN,
-            company: String = PostingExamples.COMPANY_ACME,
-            publicUrl: String = PostingExamples.URL_KOTLIN,
-            sections: List<PostingSection> =
-                listOf(PostingSection("About", PostingExamples.DESCRIPTION_KOTLIN)),
-            tags: List<String> = listOf("kotlin", "postgresql"),
-            minSalary: Int? = 5500,
-            maxSalary: Int? = 7500,
-            contentHash: String = PostingExamples.HASH_V1,
-        ) =
-            FeedPosting(
-                source = source,
-                externalId = externalId,
-                title = title,
-                company = company,
-                publicUrl = publicUrl,
-                sections = sections,
-                remote = true,
-                remoteModality = "fully_remote",
-                countries = listOf("AR", "CL"),
-                lang = "en",
-                seniority = "senior",
-                modality = "full_time",
-                tags = tags,
-                minSalary = minSalary,
-                maxSalary = maxSalary,
-                publishedAt = PostingExamples.PUBLISHED_AT,
-                contentHash = contentHash,
-            )
-
         @JvmStatic
         fun invalidCommands() =
             listOf(
@@ -514,17 +484,44 @@ class IngestPostingsTest {
         @JvmStatic
         fun malformedPostings() =
             listOf(
-                Named.of("blank source", feedPosting(source = "   ", externalId = "bad-source-5")),
-                Named.of("blank externalId", feedPosting(externalId = "   ")),
-                Named.of("blank title", feedPosting(externalId = "bad-title-1", title = " ")),
-                Named.of("blank company", feedPosting(externalId = "bad-company-2", company = "")),
-                Named.of("blank publicUrl", feedPosting(externalId = "bad-url-3", publicUrl = "")),
+                Named.of(
+                    "blank source",
+                    feedPosting {
+                        source("   ")
+                        externalId("bad-source-5")
+                    },
+                ),
+                Named.of(
+                    "blank externalId",
+                    feedPosting { externalId("   ") },
+                ),
+                Named.of(
+                    "blank title",
+                    feedPosting {
+                        externalId("bad-title-1")
+                        title(" ")
+                    },
+                ),
+                Named.of(
+                    "blank company",
+                    feedPosting {
+                        externalId("bad-company-2")
+                        company("")
+                    },
+                ),
+                Named.of(
+                    "blank publicUrl",
+                    feedPosting {
+                        externalId("bad-url-3")
+                        publicUrl("")
+                    },
+                ),
                 Named.of(
                     "all sections blank",
-                    feedPosting(
-                        externalId = "bad-desc-4",
-                        sections = listOf(PostingSection("About", "   ")),
-                    ),
+                    feedPosting {
+                        externalId("bad-desc-4")
+                        description("   ")
+                    },
                 ),
             )
 

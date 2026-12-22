@@ -5,8 +5,9 @@ import hireline.platform.errors.UpstreamError
 import hireline.platform.errors.UpstreamRateLimitedError
 import hireline.platform.errors.UpstreamTimeoutError
 import hireline.testsupport.core.postings.postings.FakeGetOnBoardServer
-import hireline.testsupport.core.postings.postings.FakeGetOnBoardServer.JobFixture
+import hireline.testsupport.core.postings.postings.GetOnBoardJobBuilder
 import hireline.testsupport.core.postings.postings.PostingExamples
+import hireline.testsupport.core.postings.postings.getOnBoardJob
 import java.time.Duration
 import java.time.Instant
 import org.junit.jupiter.api.AfterAll
@@ -29,35 +30,52 @@ import org.junit.jupiter.params.provider.MethodSource
 class GetOnBoardClientTest {
     @Test
     fun `requests each page with expand parameters and maps all fields`() {
-        val pageOneJob =
-            JobFixture(
-                id = PostingExamples.EXTERNAL_ID_KOTLIN,
-                title = PostingExamples.TITLE_KOTLIN,
-                companyName = PostingExamples.COMPANY_ACME,
-                publicUrl = PostingExamples.URL_KOTLIN,
-                lang = "en",
-                publishedAtEpochSeconds = PostingExamples.PUBLISHED_AT.epochSecond,
+        val pageOneJob = getOnBoardJob {
+            id(PostingExamples.EXTERNAL_ID_KOTLIN)
+            title(PostingExamples.TITLE_KOTLIN)
+            company(PostingExamples.COMPANY_ACME)
+            publicUrl(PostingExamples.URL_KOTLIN)
+            projects("<p>Core Latin America payments platform modernization.</p>")
+            description(
+                "Requirements",
+                "<p>Build resilient <strong>Kotlin</strong> and PostgreSQL pipelines.</p>",
             )
-        val pageTwoJob =
-            JobFixture(
-                id = PostingExamples.EXTERNAL_ID_PLATFORM,
-                title = PostingExamples.TITLE_PLATFORM,
-                companyName = PostingExamples.COMPANY_HORIZON,
-                publicUrl = PostingExamples.URL_PLATFORM,
-                projectsHtml = null,
-                desirableHtml = null,
-                remote = false,
-                remoteModality = null,
-                countries = emptyList(),
-                lang = "lang_not_specified",
-                seniorityLocaleKey = null,
-                seniorityName = "Lead",
-                modalityLocaleKey = "freelance",
-                tags = listOf("kubernetes" to null, "terraform" to "Terraform"),
-                minSalary = null,
-                maxSalary = null,
-                publishedAtEpochSeconds = null,
+            functions(
+                "Responsibilities",
+                "<ul><li>Design event-driven services</li><li>Own SLOs</li></ul>",
             )
+            desirable(
+                "Nice to have",
+                "<p>Experience with pgvector &amp; distributed systems.</p>",
+            )
+            benefits("Benefits", "<ul><li>100% remote</li><li>Learning budget</li></ul>")
+            remote(true)
+            remoteModality("fully_remote")
+            countries("AR", "CL", "UY")
+            lang("en")
+            seniority(localeKey = "senior", name = "Senior")
+            modality(localeKey = "full_time", name = "Full Time")
+            tags("kotlin" to "Kotlin", "postgresql" to "PostgreSQL")
+            minSalary(5500)
+            maxSalary(7500)
+            publishedAt(PostingExamples.PUBLISHED_AT)
+        }
+        val pageTwoJob = getOnBoardJob {
+            id(PostingExamples.EXTERNAL_ID_PLATFORM)
+            projects(null)
+            description("Requirements", "<p>Own Kubernetes clusters.</p>")
+            desirable("Nice to have", html = null)
+            remote(false)
+            remoteModality(null)
+            countries()
+            lang("lang_not_specified")
+            seniority(localeKey = null, name = "Lead")
+            modality(localeKey = "freelance", name = "Freelance")
+            tags("kubernetes" to null, "terraform" to "Terraform")
+            minSalary(null)
+            maxSalary(null)
+            publishedAt(null)
+        }
         server.willReturnPage(jobs = listOf(pageOneJob), page = 1, perPage = 25, totalPages = 2)
         server.willReturnPage(jobs = listOf(pageTwoJob), page = 2, perPage = 25, totalPages = 2)
 
@@ -122,6 +140,10 @@ class GetOnBoardClientTest {
         assertNull(second.minSalary)
         assertNull(second.maxSalary)
         assertNull(second.publishedAt)
+        assertEquals(
+            listOf(PostingSection("Requirements", "Own Kubernetes clusters.")),
+            second.sections,
+        )
 
         assertEquals(
             listOf(
@@ -144,7 +166,7 @@ class GetOnBoardClientTest {
 
     @Test
     fun `a page with jobs but no meta leaves the page count open`() {
-        server.willReturnRaw("""{"data":[${JobFixture(id = "job-page-1").toJson()}]}""")
+        server.willReturnRaw("""{"data":[${getOnBoardJob { id("job-page-1") }}]}""")
 
         val page = client().use { it.fetchPage("design-ux", page = 1) }
 
@@ -163,19 +185,19 @@ class GetOnBoardClientTest {
 
     @Test
     fun `contentHash stays identical on metadata changes and changes when title, company, or sections change`() {
-        val base = JobFixture(tags = listOf("kotlin" to "Kotlin"), minSalary = 5000)
-        val metadataOnly =
-            base.copy(
-                publicUrl = "https://www.getonbrd.com/jobs/renamed-url",
-                tags = listOf("kotlin" to "Kotlin", "kafka" to "Kafka"),
-                minSalary = 6500,
-                maxSalary = 8500,
-                remote = false,
-                publishedAtEpochSeconds = Instant.parse("2026-12-16T00:00:00Z").epochSecond,
-            )
-        val textChanged =
-            base.copy(descriptionHtml = "<p>Lead distributed Kotlin &amp; Kafka settlement.</p>")
-        val titleChanged = base.copy(title = PostingExamples.TITLE_UPDATED)
+        val base = kotlinJob()
+        val metadataOnly = kotlinJob {
+            publicUrl("https://www.getonbrd.com/jobs/renamed-url")
+            tags("kotlin" to "Kotlin", "kafka" to "Kafka")
+            minSalary(6500)
+            maxSalary(8500)
+            remote(false)
+            publishedAt(Instant.parse("2026-12-16T00:00:00Z"))
+        }
+        val textChanged = kotlinJob {
+            description("Requirements", "<p>Lead distributed Kotlin &amp; Kafka settlement.</p>")
+        }
+        val titleChanged = kotlinJob { title(PostingExamples.TITLE_UPDATED) }
         server.willReturnPage(
             jobs = listOf(base, metadataOnly, textChanged, titleChanged),
             page = 1,
@@ -258,6 +280,12 @@ class GetOnBoardClientTest {
             perPage = perPage,
             requestTimeout = requestTimeout,
         )
+
+    private fun kotlinJob(changes: GetOnBoardJobBuilder.() -> Unit = {}) = getOnBoardJob {
+        title(PostingExamples.TITLE_KOTLIN)
+        company(PostingExamples.COMPANY_ACME)
+        changes()
+    }
 
     private val server = FakeGetOnBoardServer()
 

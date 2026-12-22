@@ -1,11 +1,9 @@
 package hireline.core.postings.infrastructure.sources
 
-import hireline.core.postings.app.postings.FeedPosting
-import hireline.core.postings.domain.postings.PostingSection
 import hireline.platform.errors.UpstreamError
 import hireline.platform.errors.UpstreamRateLimitedError
 import hireline.platform.errors.UpstreamTimeoutError
-import hireline.testsupport.core.postings.postings.PostingExamples
+import hireline.testsupport.core.postings.postings.feedPosting
 import java.time.Duration
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
@@ -101,7 +99,7 @@ class GetOnBoardPostingFeedTest {
         private val outcomes = mutableMapOf<Pair<String, Int>, ArrayDeque<() -> GetOnBoardPage>>()
 
         fun willReturn(page: Int, jobId: String, totalPages: Int) =
-            stage(page) { GetOnBoardPage(listOf(posting(jobId)), totalPages) }
+            stage(page) { GetOnBoardPage(listOf(feedPosting { externalId(jobId) }), totalPages) }
 
         fun willReturnNoJobs(page: Int, totalPages: Int) =
             stage(page) { GetOnBoardPage(emptyList(), totalPages) }
@@ -118,18 +116,6 @@ class GetOnBoardPostingFeedTest {
         private fun stage(page: Int, outcome: () -> GetOnBoardPage) {
             outcomes.getOrPut(CATEGORY to page) { ArrayDeque() }.addLast(outcome)
         }
-
-        private fun posting(externalId: String) =
-            FeedPosting(
-                source = PostingExamples.SOURCE_GETONBOARD,
-                externalId = externalId,
-                title = PostingExamples.TITLE_KOTLIN,
-                company = PostingExamples.COMPANY_ACME,
-                publicUrl = PostingExamples.URL_KOTLIN,
-                sections = listOf(PostingSection("About", PostingExamples.DESCRIPTION_KOTLIN)),
-                remote = true,
-                contentHash = PostingExamples.HASH_V1,
-            )
     }
 
     companion object {
