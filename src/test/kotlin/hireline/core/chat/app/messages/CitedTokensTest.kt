@@ -9,145 +9,205 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Named
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.Arguments
-import org.junit.jupiter.params.provider.MethodSource
 import org.slf4j.event.Level
 
 class CitedTokensTest {
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("citedAnswers")
-    fun `citations are replaced with links while the answer streams`(
-        modelTokens: List<String>,
-        readerTokens: List<String>,
-    ) {
-        val cited = citedTokens(*modelTokens.toTypedArray())
+    @Test
+    fun `a cited posting number is shown to the reader as a link to that posting`() {
+        val answer = modelAnswers("Try [2].")
 
-        val tokens = drain(cited)
-
-        assertEquals(readerTokens, tokens)
+        assertEquals(listOf("Try $DATA_ANALYST_LINK."), readerReads(answer))
     }
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("unknownNumbers")
-    fun `a citation of an unknown number is removed and warned about once`(
-        modelToken: String,
-        readerToken: String,
-        unknownNumber: String,
-    ) {
-        val cited = citedTokens(modelToken)
+    @Test
+    fun `several numbers in one citation become several links`() {
+        val answer = modelAnswers("Try [1, 3].")
 
-        val (tokens, events) = LogCapture.capture(CitedTokens::class) { drain(cited) }
-
-        assertEquals(listOf(readerToken), tokens)
         assertEquals(
-            listOf(
-                LogCapture.Event(
-                    Level.WARN,
-                    "Removed a citation of unknown posting number $unknownNumber",
-                ),
-            ),
-            events,
+            listOf("Try $KOTLIN_ENGINEER_LINK, $PRODUCT_DESIGNER_LINK."),
+            readerReads(answer),
         )
     }
 
     @Test
-    fun `a stream failing midway raises the same error to the caller`() {
-        val failure = LlmIncompleteAnswerError()
-        chatClient.willFailMidStream("Try ", "[2", error = failure)
-        val cited = CitedTokens(chatClient.stream(emptyList()), fivePostings)
-        assertEquals("Try ", cited.nextToken())
+    fun `back-to-back citations each become a link`() {
+        val answer = modelAnswers("[1][3]")
 
-        val error = assertThrows<LlmIncompleteAnswerError> { cited.nextToken() }
-
-        assertSame(failure, error)
+        assertEquals(listOf("$KOTLIN_ENGINEER_LINK$PRODUCT_DESIGNER_LINK"), readerReads(answer))
     }
 
     @Test
-    fun `closing closes the wrapped stream`() {
-        val cited = citedTokens("Try ", "[2].")
-        cited.nextToken()
+    fun `a citation the model writes across several tokens still becomes a link`() {
+        val answer = modelAnswers("[", "2", "]")
 
-        cited.close()
+        assertEquals(listOf(DATA_ANALYST_LINK), readerReads(answer))
+    }
+
+    @Test
+    fun `text before a half-written citation reaches the reader without waiting for it`() {
+        val answer = modelAnswers("Try [", "2]. Next")
+
+        assertEquals(listOf("Try ", "$DATA_ANALYST_LINK. Next"), readerReads(answer))
+    }
+
+    @Test
+    fun `a citation split after a comma still links every number`() {
+        val answer = modelAnswers("[1,", " 3]")
+
+        assertEquals(listOf("$KOTLIN_ENGINEER_LINK, $PRODUCT_DESIGNER_LINK"), readerReads(answer))
+    }
+
+    @Test
+    fun `an answer without citations reaches the reader as the model wrote it`() {
+        val answer = modelAnswers("Better ", "engineering ", "hires")
+
+        assertEquals(listOf("Better ", "engineering ", "hires"), readerReads(answer))
+    }
+
+    @Test
+    fun `brackets around a word are not a citation and stay as written`() {
+        val answer = modelAnswers("Use [Kotlin].")
+
+        assertEquals(listOf("Use [Kotlin]."), readerReads(answer))
+    }
+
+    @Test
+    fun `a bracketed word split across tokens stays as written`() {
+        val answer = modelAnswers("[", "Kotlin]")
+
+        assertEquals(listOf("[Kotlin]"), readerReads(answer))
+    }
+
+    @Test
+    fun `an extra opening bracket stays and the citation after it still becomes a link`() {
+        val answer = modelAnswers("[[2]")
+
+        assertEquals(listOf("[$DATA_ANALYST_LINK"), readerReads(answer))
+    }
+
+    @Test
+    fun `a citation left unfinished when the answer ends is shown as written`() {
+        val answer = modelAnswers("[2")
+
+        assertEquals(listOf("[2"), readerReads(answer))
+    }
+
+    @Test
+    fun `a citation of a number no posting has is removed and warned about`() {
+        val answer = modelAnswers("Try [9].")
+
+        val (readerTokens, logged) = LogCapture.capture(CitedTokens::class) { readerReads(answer) }
+
+        assertEquals(listOf("Try ."), readerTokens)
+        assertEquals(listOf(warnedAboutUnknownPosting("9")), logged)
+    }
+
+    @Test
+    fun `postings are numbered from 1 so citing 0 is removed and warned about`() {
+        val answer = modelAnswers("Try [0].")
+
+        val (readerTokens, logged) = LogCapture.capture(CitedTokens::class) { readerReads(answer) }
+
+        assertEquals(listOf("Try ."), readerTokens)
+        assertEquals(listOf(warnedAboutUnknownPosting("0")), logged)
+    }
+
+    @Test
+    fun `a number too large to be any posting is removed and warned about`() {
+        val answer = modelAnswers("Try [99999999999].")
+
+        val (readerTokens, logged) = LogCapture.capture(CitedTokens::class) { readerReads(answer) }
+
+        assertEquals(listOf("Try ."), readerTokens)
+        assertEquals(listOf(warnedAboutUnknownPosting("99999999999")), logged)
+    }
+
+    @Test
+    fun `only the unknown number is removed when a citation mixes known and unknown ones`() {
+        val answer = modelAnswers("Try [1, 9].")
+
+        val (readerTokens, logged) = LogCapture.capture(CitedTokens::class) { readerReads(answer) }
+
+        assertEquals(listOf("Try $KOTLIN_ENGINEER_LINK."), readerTokens)
+        assertEquals(listOf(warnedAboutUnknownPosting("9")), logged)
+    }
+
+    @Test
+    fun `an answer made only of an unknown citation gives the reader nothing`() {
+        val answer = modelAnswers("[9]")
+
+        val readerTokens = LogCapture.capture(CitedTokens::class) { readerReads(answer) }.first
+
+        assertEquals(emptyList<String>(), readerTokens)
+    }
+
+    @Test
+    fun `a failure while the model is answering reaches the caller unchanged`() {
+        val failure = LlmIncompleteAnswerError()
+        chatClient.willFailMidStream("Try ", "[2", error = failure)
+        val answer = CitedTokens(chatClient.stream(emptyList()), threePostings)
+        assertEquals("Try ", answer.nextToken())
+
+        val raised = assertThrows<LlmIncompleteAnswerError> { answer.nextToken() }
+
+        assertSame(failure, raised)
+    }
+
+    @Test
+    fun `closing the answer closes the model's stream`() {
+        val answer = modelAnswers("Try ", "[2].")
+        answer.nextToken()
+
+        answer.close()
 
         assertTrue(chatClient.lastStreamClosed)
     }
 
-    private fun citedTokens(vararg modelTokens: String): CitedTokens {
-        chatClient.willAnswer(*modelTokens)
-        return CitedTokens(chatClient.stream(emptyList()), fivePostings)
+    private fun modelAnswers(vararg tokens: String): CitedTokens {
+        chatClient.willAnswer(*tokens)
+        return CitedTokens(chatClient.stream(emptyList()), threePostings)
     }
 
-    private fun drain(stream: TokenStream): List<String> {
-        val tokens = generateSequence { stream.nextToken() }.toList()
-        assertNull(stream.nextToken())
+    private fun readerReads(answer: TokenStream): List<String> {
+        val tokens = generateSequence { answer.nextToken() }.toList()
+        assertNull(answer.nextToken())
         return tokens
     }
 
+    private fun warnedAboutUnknownPosting(number: String) =
+        LogCapture.Event(Level.WARN, "Removed a citation of unknown posting number $number")
+
     private val chatClient = FakeChatClient()
-    private val fivePostings =
+
+    private val threePostings =
         NumberedPostings(
-            (1..5).map { number ->
+            listOf(
                 foundPosting {
-                    title("Role $number")
-                    company("Company $number")
-                    url("https://jobs.example/$number")
-                }
-            },
+                    title("Kotlin Engineer")
+                    company("Acme")
+                    url("https://jobs.example/kotlin-engineer")
+                },
+                foundPosting {
+                    title("Data Analyst")
+                    company("Globex")
+                    url("https://jobs.example/data-analyst")
+                },
+                foundPosting {
+                    title("Product Designer")
+                    company("Initech")
+                    url("https://jobs.example/product-designer")
+                },
+            ),
         )
 
     companion object {
-        private const val LINK_1 = "[Role 1 — Company 1](https://jobs.example/1)"
-        private const val LINK_2 = "[Role 2 — Company 2](https://jobs.example/2)"
-        private const val LINK_3 = "[Role 3 — Company 3](https://jobs.example/3)"
-
-        @JvmStatic
-        fun citedAnswers() =
-            listOf(
-                answer("one citation in one token", listOf("Try [2]."), listOf("Try $LINK_2.")),
-                answer("a citation split in three tokens", listOf("[", "2", "]"), listOf(LINK_2)),
-                answer(
-                    "text around a split citation",
-                    listOf("Try [", "2]. Next"),
-                    listOf("Try ", "$LINK_2. Next"),
-                ),
-                answer("adjacent citations", listOf("[1][3]"), listOf("$LINK_1$LINK_3")),
-                answer("several numbers", listOf("[1, 3]"), listOf("$LINK_1, $LINK_3")),
-                answer(
-                    "several numbers split after the comma",
-                    listOf("[1,", " 3]"),
-                    listOf("$LINK_1, $LINK_3"),
-                ),
-                answer("a bracketed word", listOf("Use [Kotlin]."), listOf("Use [Kotlin].")),
-                answer("a split bracketed word", listOf("[", "Kotlin]"), listOf("[Kotlin]")),
-                answer("a doubled bracket", listOf("[[2]"), listOf("[$LINK_2")),
-                answer("an unfinished citation at the end", listOf("[2"), listOf("[2")),
-                answer(
-                    "a removed citation before more text",
-                    listOf("[9]", " more"),
-                    listOf(" more"),
-                ),
-                answer("only a removed citation", listOf("[9]"), emptyList()),
-                answer(
-                    "no brackets",
-                    listOf("Better ", "engineering ", "hires"),
-                    listOf("Better ", "engineering ", "hires"),
-                ),
-            )
-
-        @JvmStatic
-        fun unknownNumbers() =
-            listOf(
-                Arguments.of("Try [9].", "Try .", "9"),
-                Arguments.of("Try [0].", "Try .", "0"),
-                Arguments.of("Try [1, 9].", "Try $LINK_1.", "9"),
-                Arguments.of("Try [99999999999].", "Try .", "99999999999"),
-            )
-
-        private fun answer(name: String, modelTokens: List<String>, readerTokens: List<String>) =
-            Arguments.of(Named.of(name, modelTokens), readerTokens)
+        private const val KOTLIN_ENGINEER_LINK =
+            "[Kotlin Engineer — Acme](https://jobs.example/kotlin-engineer)"
+        private const val DATA_ANALYST_LINK =
+            "[Data Analyst — Globex](https://jobs.example/data-analyst)"
+        private const val PRODUCT_DESIGNER_LINK =
+            "[Product Designer — Initech](https://jobs.example/product-designer)"
     }
 }
