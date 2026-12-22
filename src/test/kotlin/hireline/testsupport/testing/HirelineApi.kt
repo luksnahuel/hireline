@@ -3,10 +3,12 @@ package hireline.testsupport.testing
 import java.io.BufferedReader
 import java.io.InputStream
 import java.net.URI
+import java.net.URLEncoder
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpRequest.BodyPublishers
 import java.net.http.HttpResponse.BodyHandlers
+import java.nio.charset.StandardCharsets
 import java.time.Duration
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -128,6 +130,21 @@ class HirelineApi(private val baseUrl: String) {
     }
 
     fun readPostingExpectingError(id: String): HttpError = errorOf(request("/postings/$id").GET())
+
+    fun searchPostings(question: String): List<PostingMatchJson> {
+        val response =
+            http.send(request(searchPath(question)).GET().build(), BodyHandlers.ofString())
+        assertEquals(200, response.statusCode())
+        return Json.decodeFromString(response.body())
+    }
+
+    fun searchPostingsExpectingError(question: String?): HttpError =
+        errorOf(request(searchPath(question)).GET())
+
+    private fun searchPath(question: String?): String {
+        if (question == null) return "/postings/search"
+        return "/postings/search?question=${URLEncoder.encode(question, StandardCharsets.UTF_8)}"
+    }
 
     private fun streamOf(request: HttpRequest.Builder): StreamResult {
         val response = http.send(request.build(), BodyHandlers.ofLines())
@@ -316,6 +333,22 @@ class HirelineApi(private val baseUrl: String) {
         val ingestedAt: String,
         val updatedAt: String,
         val chunks: List<PostingChunkJson>,
+    )
+
+    @Serializable
+    data class PostingMatchJson(
+        val postingId: String,
+        val title: String,
+        val company: String,
+        val publicUrl: String,
+        val remote: Boolean,
+        val remoteModality: String?,
+        val countries: List<String>,
+        val seniority: String?,
+        val minSalary: Int?,
+        val maxSalary: Int?,
+        val excerpt: String,
+        val distance: Double,
     )
 
     @Serializable private class IngestPostingsBodyJson(val category: String, val maxPages: Int)

@@ -13,10 +13,12 @@ import hireline.core.postings.app.postings.GetPosting
 import hireline.core.postings.app.postings.GetPostings
 import hireline.core.postings.app.postings.IngestPostings
 import hireline.core.postings.app.postings.PostingFeed
+import hireline.core.postings.app.postings.SearchPostings
 import hireline.core.postings.domain.postings.PostingChunker
 import hireline.core.postings.domain.postings.Postings
 import hireline.core.postings.infrastructure.queries.GetPostingHandler
 import hireline.core.postings.infrastructure.queries.GetPostingsHandler
+import hireline.core.postings.infrastructure.queries.SearchPostingsHandler
 import hireline.core.postings.infrastructure.repositories.JooqPostings
 import hireline.core.postings.infrastructure.sources.GetOnBoardPostingFeed
 import hireline.platform.bus.Bus
@@ -116,6 +118,7 @@ class HirelineApp private constructor(private val webApp: WebApp) : AutoCloseabl
             )
             bus.register(GetPostings::class, GetPostingsHandler(database))
             bus.register(GetPosting::class, GetPostingHandler(database))
+            bus.register(SearchPostings::class, SearchPostingsHandler(database, embeddings))
             return bus
         }
 
