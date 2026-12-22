@@ -7,4 +7,5 @@ import kotlinx.serialization.Serializable
 enum class ChatRoles {
     @SerialName("user") User,
     @SerialName("assistant") Assistant,
+    @SerialName("system") System,
 }
