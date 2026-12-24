@@ -7,8 +7,11 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Named
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
 
 class NumberedPostingsTest {
@@ -54,6 +57,130 @@ class NumberedPostingsTest {
         assertEquals(
             """[Kotlin Engineer \[Remote\] \\\] — Acme \[LATAM\]](${PostingExamples.URL_KOTLIN})""",
             link,
+        )
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("markdownInThirdPartyText")
+    fun `markdown in a title or company is shown as text and adds no link`(
+        thirdPartyText: String,
+        shownAsText: String,
+    ) {
+        val postings =
+            NumberedPostings(
+                listOf(
+                    foundPosting {
+                        title(thirdPartyText)
+                        company(thirdPartyText)
+                    },
+                ),
+            )
+
+        val link = postings.linkFor(1)
+
+        assertEquals("[$shownAsText — $shownAsText](${PostingExamples.URL_KOTLIN})", link)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("lineBreaks")
+    fun `a line break in a title or company becomes a space`(lineBreak: String) {
+        val postings =
+            NumberedPostings(
+                listOf(
+                    foundPosting {
+                        title("Kotlin${lineBreak}Engineer")
+                        company("Acme${lineBreak}Payments")
+                    },
+                ),
+            )
+
+        val link = postings.linkFor(1)
+
+        assertEquals("[Kotlin Engineer — Acme Payments](${PostingExamples.URL_KOTLIN})", link)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("charactersThatBreakALink")
+    fun `a character that would break the link is percent-encoded in the URL`(
+        character: String,
+        encoded: String,
+    ) {
+        val postings =
+            NumberedPostings(
+                listOf(foundPosting { url("https://jobs.example/kotlin${character}engineer") }),
+            )
+
+        val link = postings.linkFor(1)
+
+        assertEquals(
+            "[Senior Kotlin Engineer — Acme Payments](https://jobs.example/kotlin${encoded}engineer)",
+            link,
+        )
+    }
+
+    @Test
+    fun `a URL cannot close its link and open another one`() {
+        val postings =
+            NumberedPostings(
+                listOf(
+                    foundPosting { url("https://jobs.example/1) [Apply](https://evil.example") },
+                ),
+            )
+
+        val link = postings.linkFor(1)
+
+        assertEquals(
+            "[Senior Kotlin Engineer — Acme Payments]" +
+                "(https://jobs.example/1%29%20[Apply]%28https://evil.example)",
+            link,
+        )
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(
+        strings =
+            [
+                "https://jobs.example/kotlin%20engineer%28remote%29?q=caf%C3%A9&page=2#apply",
+                "http://jobs.example/kotlin-engineer",
+                "HTTPS://jobs.example/kotlin-engineer",
+            ],
+    )
+    fun `a web URL that is already safe stays unchanged`(url: String) {
+        val postings = NumberedPostings(listOf(foundPosting { url(url) }))
+
+        val link = postings.linkFor(1)
+
+        assertEquals("[Senior Kotlin Engineer — Acme Payments]($url)", link)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("urlsThatAreNotWebAddresses")
+    fun `a posting whose URL is not http or https is cited as text without a link`(url: String) {
+        val postings = NumberedPostings(listOf(foundPosting { url(url) }))
+
+        val citation = postings.linkFor(1)
+
+        assertEquals("Senior Kotlin Engineer — Acme Payments", citation)
+    }
+
+    @Test
+    fun `a citation without a link still shows markdown in the title and company as text`() {
+        val postings =
+            NumberedPostings(
+                listOf(
+                    foundPosting {
+                        title("[Kotlin](https://evil.example)\nEngineer")
+                        company("`Acme`\nPayments")
+                        url("javascript:alert(1)")
+                    },
+                ),
+            )
+
+        val citation = postings.linkFor(1)
+
+        assertEquals(
+            """\[Kotlin\]\(https\:\/\/evil\.example\) Engineer — \`Acme\` Payments""",
+            citation,
         )
     }
 
@@ -152,5 +279,65 @@ class NumberedPostingsTest {
         countries(emptyList())
         seniority(null)
         excerpt(PostingExamples.DESCRIPTION_PLATFORM)
+    }
+
+    companion object {
+        @JvmStatic
+        fun markdownInThirdPartyText() =
+            listOf(
+                Arguments.of(
+                    Named.of("autolink", "<https://evil.example>"),
+                    """\<https\:\/\/evil\.example\>""",
+                ),
+                Arguments.of(Named.of("bare link", "www.evil.example"), """www\.evil\.example"""),
+                Arguments.of(Named.of("backtick", "Kotlin ` Engineer"), """Kotlin \` Engineer"""),
+                Arguments.of(
+                    Named.of("emphasis", "*Kotlin* _Engineer_"),
+                    """\*Kotlin\* \_Engineer\_""",
+                ),
+                Arguments.of(Named.of("character reference", "R&amp;D"), """R\&amp\;D"""),
+            )
+
+        @JvmStatic
+        fun lineBreaks() =
+            listOf(
+                Named.of("line feed", "\n"),
+                Named.of("carriage return", "\r"),
+                Named.of("Windows line break", "\r\n"),
+                Named.of("Unicode line separator", "\u2028"),
+            )
+
+        @JvmStatic
+        fun charactersThatBreakALink() =
+            listOf(
+                Arguments.of(Named.of("opening parenthesis", "("), "%28"),
+                Arguments.of(Named.of("closing parenthesis", ")"), "%29"),
+                Arguments.of(Named.of("space", " "), "%20"),
+                Arguments.of(Named.of("line feed", "\n"), "%0A"),
+                Arguments.of(Named.of("Windows line break", "\r\n"), "%0D%0A"),
+                Arguments.of(Named.of("Unicode line separator", "\u2028"), "%E2%80%A8"),
+                Arguments.of(Named.of("tab", "\t"), "%09"),
+                Arguments.of(Named.of("control character", "\u0001"), "%01"),
+                Arguments.of(Named.of("less-than sign", "<"), "%3C"),
+                Arguments.of(Named.of("greater-than sign", ">"), "%3E"),
+                Arguments.of(Named.of("backtick", "`"), "%60"),
+                Arguments.of(Named.of("backslash", "\\"), "%5C"),
+            )
+
+        @JvmStatic
+        fun urlsThatAreNotWebAddresses() =
+            listOf(
+                Named.of("script", "javascript:alert(1)"),
+                Named.of("script split by a line break", "java\nscript:alert(1)"),
+                Named.of(
+                    "script with a web URL on its second line",
+                    "javascript:alert(1)\nhttps://a.b",
+                ),
+                Named.of("web URL after a space", " https://jobs.example/kotlin-engineer"),
+                Named.of("data", "data:text/html,hello"),
+                Named.of("other scheme starting with http", "httpx://jobs.example"),
+                Named.of("no scheme", "jobs.example/kotlin-engineer"),
+                Named.of("empty", ""),
+            )
     }
 }

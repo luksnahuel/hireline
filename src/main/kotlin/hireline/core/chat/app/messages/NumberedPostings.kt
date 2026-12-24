@@ -10,10 +10,8 @@ internal class NumberedPostings(private val postings: List<FoundPosting>) {
             if (postings.isEmpty()) NOTHING_MATCHED else "$ANSWER_FROM_POSTINGS\n\n${listing()}",
         )
 
-    fun linkFor(number: Int): String? {
-        val posting = postings.getOrNull(number - 1) ?: return null
-        return "[${asLinkText(posting.title)} — ${asLinkText(posting.company)}](${posting.url})"
-    }
+    fun linkFor(number: Int): String? =
+        postings.getOrNull(number - 1)?.let { PostingCitation(it).toMarkdown() }
 
     private fun listing(): String =
         postings.mapIndexed { index, posting -> blockOf(index + 1, posting) }.joinToString("\n\n")
@@ -34,9 +32,6 @@ internal class NumberedPostings(private val postings: List<FoundPosting>) {
             .joinToString("\n")
 
     private fun asData(thirdPartyText: String): String = thirdPartyText.replace("<", "&lt;")
-
-    private fun asLinkText(text: String): String =
-        text.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
 
     companion object {
         private const val NOT_SPECIFIED = "not specified"

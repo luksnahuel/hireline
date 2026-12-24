@@ -136,6 +136,17 @@ class CitedTokensTest {
     }
 
     @Test
+    fun `a cited posting without a web URL is shown as text and not warned about`() {
+        val postings = NumberedPostings(listOf(foundPosting { url("javascript:alert(1)") }))
+        val answer = modelAnswers("Try [1].", from = postings)
+
+        val (readerTokens, logged) = LogCapture.capture(CitedTokens::class) { readerReads(answer) }
+
+        assertEquals(listOf("Try Senior Kotlin Engineer — Acme Payments."), readerTokens)
+        assertEquals(emptyList<LogCapture.Event>(), logged)
+    }
+
+    @Test
     fun `text after a removed citation still reaches the reader`() {
         val answer = modelAnswers("[9]", " more")
 
