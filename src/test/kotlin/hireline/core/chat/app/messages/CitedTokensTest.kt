@@ -16,7 +16,8 @@ import org.slf4j.event.Level
 class CitedTokensTest {
     @Test
     fun `a cited posting number is shown to the reader as a link to that posting`() {
-        val answer = modelAnswers("Try [2].")
+        val postings = NumberedPostings(listOf(kotlinEngineer, dataAnalyst, productDesigner))
+        val answer = modelAnswers("Try [2].", from = postings)
 
         assertEquals(listOf("Try $DATA_ANALYST_LINK."), readerReads(answer))
     }
@@ -135,6 +136,13 @@ class CitedTokensTest {
     }
 
     @Test
+    fun `text after a removed citation still reaches the reader`() {
+        val answer = modelAnswers("[9]", " more")
+
+        assertEquals(listOf(" more"), readerReads(answer))
+    }
+
+    @Test
     fun `an answer made only of an unknown citation gives the reader nothing`() {
         val answer = modelAnswers("[9]")
 
@@ -165,9 +173,12 @@ class CitedTokensTest {
         assertTrue(chatClient.lastStreamClosed)
     }
 
-    private fun modelAnswers(vararg tokens: String): CitedTokens {
+    private fun modelAnswers(
+        vararg tokens: String,
+        from: NumberedPostings = threePostings,
+    ): CitedTokens {
         chatClient.willAnswer(*tokens)
-        return CitedTokens(chatClient.stream(emptyList()), threePostings)
+        return CitedTokens(chatClient.stream(emptyList()), from)
     }
 
     private fun readerReads(answer: TokenStream): List<String> {
@@ -181,26 +192,23 @@ class CitedTokensTest {
 
     private val chatClient = FakeChatClient()
 
+    private val kotlinEngineer = foundPosting {
+        title("Kotlin Engineer")
+        company("Acme")
+        url("https://jobs.example/kotlin-engineer")
+    }
+    private val dataAnalyst = foundPosting {
+        title("Data Analyst")
+        company("Globex")
+        url("https://jobs.example/data-analyst")
+    }
+    private val productDesigner = foundPosting {
+        title("Product Designer")
+        company("Initech")
+        url("https://jobs.example/product-designer")
+    }
     private val threePostings =
-        NumberedPostings(
-            listOf(
-                foundPosting {
-                    title("Kotlin Engineer")
-                    company("Acme")
-                    url("https://jobs.example/kotlin-engineer")
-                },
-                foundPosting {
-                    title("Data Analyst")
-                    company("Globex")
-                    url("https://jobs.example/data-analyst")
-                },
-                foundPosting {
-                    title("Product Designer")
-                    company("Initech")
-                    url("https://jobs.example/product-designer")
-                },
-            ),
-        )
+        NumberedPostings(listOf(kotlinEngineer, dataAnalyst, productDesigner))
 
     companion object {
         private const val KOTLIN_ENGINEER_LINK =
