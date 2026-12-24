@@ -47,7 +47,27 @@ class CitedTokensTest {
     }
 
     @Test
-    fun `text before a half-written citation reaches the reader without waiting for it`() {
+    fun `text without a citation reaches the reader before the model writes more`() {
+        chatClient.willFailMidStream("Better ")
+        val answer = CitedTokens(chatClient.stream(emptyList()), threePostings)
+
+        val firstRead = answer.nextToken()
+
+        assertEquals("Better ", firstRead)
+    }
+
+    @Test
+    fun `text before a half-written citation reaches the reader before the model writes more`() {
+        chatClient.willFailMidStream("Try [2")
+        val answer = CitedTokens(chatClient.stream(emptyList()), threePostings)
+
+        val firstRead = answer.nextToken()
+
+        assertEquals("Try ", firstRead)
+    }
+
+    @Test
+    fun `text around a citation split across tokens reaches the reader with the link`() {
         val answer = modelAnswers("Try [", "2]. Next")
 
         assertEquals(listOf("Try ", "$DATA_ANALYST_LINK. Next"), readerReads(answer))
