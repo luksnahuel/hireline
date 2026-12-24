@@ -164,6 +164,7 @@ class SearchPostingsHandlerTest : DbTest() {
         val comparable = scenario.posting {
             chunkAt(vector(3f, 4f), PostingExamples.CHUNK_ABOUT)
             chunk {
+                content(PostingExamples.CHUNK_REQUIREMENTS)
                 embedding(vector(1f))
                 embeddingModel(OTHER_MODEL)
             }
