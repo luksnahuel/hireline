@@ -20,6 +20,7 @@ import hireline.core.postings.infrastructure.queries.GetPostingHandler
 import hireline.core.postings.infrastructure.queries.GetPostingsHandler
 import hireline.core.postings.infrastructure.queries.SearchPostingsHandler
 import hireline.core.postings.infrastructure.repositories.JooqPostings
+import hireline.core.postings.infrastructure.sources.GetOnBoardClient
 import hireline.core.postings.infrastructure.sources.GetOnBoardPostingFeed
 import hireline.platform.bus.Bus
 import hireline.platform.embeddings.Embeddings
@@ -49,25 +50,27 @@ class HirelineApp private constructor(private val webApp: WebApp) : AutoCloseabl
                 val chatClient = ChatCompletionsClient(settings.llm).also(resources::add)
                 val embeddingsClient =
                     OpenAiEmbeddingsClient(settings.embeddings).also(resources::add)
-                val postingFeed =
-                    GetOnBoardPostingFeed(
+                val getOnBoardClient =
+                    GetOnBoardClient(
                             baseUrl =
-                                settings.getOnBoard.baseUrl
-                                    ?: GetOnBoardPostingFeed.DEFAULT_BASE_URL,
+                                settings.getOnBoard.baseUrl ?: GetOnBoardClient.DEFAULT_BASE_URL,
                             perPage =
-                                settings.getOnBoard.perPage
-                                    ?: GetOnBoardPostingFeed.DEFAULT_PER_PAGE,
+                                settings.getOnBoard.perPage ?: GetOnBoardClient.DEFAULT_PER_PAGE,
                             connectTimeout =
                                 settings.getOnBoard.connectTimeout
-                                    ?: GetOnBoardPostingFeed.DEFAULT_CONNECT_TIMEOUT,
+                                    ?: GetOnBoardClient.DEFAULT_CONNECT_TIMEOUT,
                             requestTimeout =
                                 settings.getOnBoard.requestTimeout
-                                    ?: GetOnBoardPostingFeed.DEFAULT_REQUEST_TIMEOUT,
-                            retryDelays =
-                                settings.getOnBoard.retryDelays
-                                    ?: GetOnBoardPostingFeed.DEFAULT_RETRY_DELAYS,
+                                    ?: GetOnBoardClient.DEFAULT_REQUEST_TIMEOUT,
                         )
                         .also(resources::add)
+                val postingFeed =
+                    GetOnBoardPostingFeed(
+                        fetchPage = getOnBoardClient::fetchPage,
+                        retryDelays =
+                            settings.getOnBoard.retryDelays
+                                ?: GetOnBoardPostingFeed.DEFAULT_RETRY_DELAYS,
+                    )
 
                 database.waitUntilReady()
                 Migrations(database.dataSource).run()

@@ -1,8 +1,8 @@
 package hireline.webapi
 
 import hireline.testsupport.core.postings.postings.FakeGetOnBoardServer
-import hireline.testsupport.core.postings.postings.FakeGetOnBoardServer.JobFixture
 import hireline.testsupport.core.postings.postings.PostingExamples
+import hireline.testsupport.core.postings.postings.getOnBoardJob
 import hireline.testsupport.core.postings.postings.posting
 import hireline.testsupport.platform.embeddings.FakeEmbeddingsProvider
 import hireline.testsupport.testing.ApiTest
@@ -23,7 +23,13 @@ class PostingsApiTest : ApiTest() {
     @Test
     fun `POST postings ingest fetches from Get on Board, embeds chunks, and commits postings visible via GET`() {
         getOnBoardServer.willReturnPage(
-            jobs = listOf(JobFixture()),
+            jobs =
+                listOf(
+                    getOnBoardJob {
+                        id(PostingExamples.EXTERNAL_ID_KOTLIN)
+                        title(PostingExamples.TITLE_KOTLIN)
+                    },
+                ),
             page = 1,
             perPage = 10,
             totalPages = 1,
@@ -192,7 +198,7 @@ class PostingsApiTest : ApiTest() {
     @Test
     fun `permanent embeddings auth failure maps to redacted 502 EmbeddingsProviderError without leaking API key`() {
         getOnBoardServer.willReturnPage(
-            jobs = listOf(JobFixture()),
+            jobs = listOf(getOnBoardJob()),
             page = 1,
             perPage = 10,
             totalPages = 1,
