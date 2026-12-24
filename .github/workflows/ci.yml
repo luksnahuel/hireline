@@ -34,6 +34,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
 
+      - name: Pull Postgres image in background
+        run: |
+          image="$(sed -n 's/^pgvector-image = "\(.*\)"/\1/p' gradle/libs.versions.toml)"
+          docker pull "$image" > /dev/null 2>&1 &
+
       - uses: actions/setup-java@v6.3.0
         with:
           distribution: corretto
