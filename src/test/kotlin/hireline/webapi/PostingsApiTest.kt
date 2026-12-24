@@ -129,6 +129,16 @@ class PostingsApiTest : ApiTest() {
     }
 
     @Test
+    fun `GET postings search embeds the decoded question exactly as asked`() {
+        val question = "  ¿Qué roles de Kotlin & C++ son 100% remotos?\n"
+        embeddingsProvider.willReturn(listOf(PostingExamples.vector1024(1).toFloatList()))
+
+        api.searchPostings(question)
+
+        assertEquals(listOf(question), embeddingsProvider.lastRequest.input)
+    }
+
+    @Test
     fun `POST postings ingest with malformed JSON returns 400 InvalidBodyError`() {
         val error = api.ingestPostingsBodyExpectingError("{not json")
 

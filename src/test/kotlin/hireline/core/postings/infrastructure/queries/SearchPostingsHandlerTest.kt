@@ -11,6 +11,7 @@ import hireline.testsupport.core.postings.postings.PostingExamples
 import hireline.testsupport.core.postings.postings.posting
 import hireline.testsupport.platform.embeddings.FakeEmbeddings
 import hireline.testsupport.testing.DbTest
+import kotlin.math.sqrt
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -133,6 +134,16 @@ class SearchPostingsHandlerTest : DbTest() {
     }
 
     @Test
+    fun `leaves out a posting just beyond the distance limit`() {
+        val related = scenario.posting { chunkAt(vector(1f)) }
+        scenario.posting { chunkAt(vectorAtDistance(0.601)) }
+
+        val matches = search()
+
+        assertEquals(idsOf(listOf(related)), matches.map { it.postingId })
+    }
+
+    @Test
     fun `orders equally distant postings by posting id`() {
         val second = scenario.posting {
             id(PostingId("00000000-0000-7000-8000-000000000002"))
@@ -176,29 +187,49 @@ class SearchPostingsHandlerTest : DbTest() {
     }
 
     @Test
-    fun `applies the limits it is constructed with`() {
+    fun `embeds the question exactly as asked`() {
+        val question = "  Which remote Kotlin roles are there?\n"
+
+        search(question = question)
+
+        assertEquals(listOf(question), embeddings.lastBatch)
+    }
+
+    @Test
+    fun `returns only the closest posting when constructed with a limit of one posting`() {
+        scenario.posting { chunkAt(vectorAtDistance(0.2)) }
+        val closest = scenario.posting { chunkAt(vectorAtDistance(0.1)) }
+        scenario.posting { chunkAt(vectorAtDistance(0.3)) }
+
+        val matches = search(maxPostings = 1)
+
+        assertEquals(idsOf(listOf(closest)), matches.map { it.postingId })
+    }
+
+    @Test
+    fun `applies the distance limit it is constructed with`() {
         val opposite = scenario.posting { chunkAt(vector(-1f)) }
         val closest = scenario.posting { chunkAt(vector(1f)) }
         val unrelated = scenario.posting { chunkAt(vector(0f, 1f)) }
 
-        val withoutDistanceLimit = search(maxDistance = 2.0)
-        val singlePosting = search(maxPostings = 1)
+        val matches = search(maxDistance = 2.0)
 
         assertEquals(
             idsOf(listOf(closest, unrelated, opposite)),
-            withoutDistanceLimit.map { it.postingId },
+            matches.map { it.postingId },
         )
-        assertEquals(idsOf(listOf(closest)), singlePosting.map { it.postingId })
     }
 
+    private val embeddings = FakeEmbeddings(PostingExamples.EMBEDDING_MODEL)
+
     private fun search(
+        question: String = QUESTION,
         maxPostings: Int = SearchPostingsHandler.DEFAULT_MAX_POSTINGS,
         maxDistance: Double = SearchPostingsHandler.DEFAULT_MAX_DISTANCE,
     ): List<PostingMatchDto> {
-        val embeddings = FakeEmbeddings(PostingExamples.EMBEDDING_MODEL)
         embeddings.willReturn(listOf(Embedding(vector(1f).toFloatArray())))
         return SearchPostingsHandler(dsl, embeddings, maxPostings, maxDistance)
-            .handle(SearchPostings(QUESTION))
+            .handle(SearchPostings(question))
     }
 
     private fun PostingBuilder.chunkAt(
@@ -211,6 +242,11 @@ class SearchPostingsHandlerTest : DbTest() {
 
     private fun vector(vararg leading: Float) =
         EmbeddingVector(FloatArray(DIMENSIONS) { index -> leading.getOrElse(index) { 0f } })
+
+    private fun vectorAtDistance(distance: Double): EmbeddingVector {
+        val cosine = 1 - distance
+        return vector(cosine.toFloat(), sqrt(1 - cosine * cosine).toFloat())
+    }
 
     private fun idsOf(postings: List<Posting>) = postings.map { it.id.toString() }
 
