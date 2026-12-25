@@ -22,10 +22,16 @@ class SseHeartbeat(private val interval: Duration) {
     }
 
     private fun beatUntil(finished: CountDownLatch, client: SseClient) {
-        while (
-            !finished.await(interval.toMillis(), TimeUnit.MILLISECONDS) && !client.terminated()
-        ) {
-            client.sendComment("")
+        while (!finished.happensWithin(interval) && !client.terminated()) {
+            beat(client)
         }
     }
+
+    private fun beat(client: SseClient) {
+        // SSE clients ignore comments, and a failed write is how Javalin notices the client left.
+        client.sendComment("")
+    }
+
+    private fun CountDownLatch.happensWithin(time: Duration): Boolean =
+        await(time.toMillis(), TimeUnit.MILLISECONDS)
 }
