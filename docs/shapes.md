@@ -8,6 +8,7 @@ Cross-cutting shapes used across the codebase. Report any deviation with its rea
 | Aggregate | singular noun | `Conversation` |
 | Typed id | `<Aggregate>Id` | `ConversationId` |
 | Repository port / adapters | plural noun / `Jooq<Plural>` / `Memory<Plural>` | `Conversations`, `JooqConversations`, `MemoryConversations` |
+| Port to another component / its adapter | what it gives / where the data comes from | `PostingSearch`, `StoredPostingSearch` |
 | Contract test | `<Plural>ContractTest` | `ConversationsContractTest` |
 | Fixture builder / examples | `<Aggregate>Builder` / `<Aggregate>Examples` | `ConversationBuilder`, `ConversationExamples` |
 | Enum | plural noun | `Roles` |
