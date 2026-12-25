@@ -25,8 +25,8 @@ object SearchEvalMain {
         }
     }
 
-    private fun report(labels: Path): String {
-        val questions = Json.decodeFromString<List<LabeledQuestion>>(labels.readText())
+    private fun report(questionsFile: Path): String {
+        val questions = Json.decodeFromString<List<LabeledQuestion>>(questionsFile.readText())
         return SearchReport(score(questions)).text()
     }
 

@@ -115,7 +115,7 @@ class SearchEvalTest {
     @ParameterizedTest
     @MethodSource("staleLabels")
     fun `stops before searching and names a label whose posting is not stored`(
-        labels: LabeledQuestion,
+        labeledQuestion: LabeledQuestion,
     ) {
         val eval =
             SearchEval(
@@ -125,7 +125,7 @@ class SearchEvalTest {
                 maxPostings = 5,
             )
 
-        val error = assertThrows(StaleLabelsError::class.java) { eval.run(listOf(labels)) }
+        val error = assertThrows(StaleLabelsError::class.java) { eval.run(listOf(labeledQuestion)) }
 
         assertEquals(mapOf(QUESTION to listOf(AGENTS)), error.labelsByQuestion)
         assertEquals(
