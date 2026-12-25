@@ -60,6 +60,24 @@ class CitedTokensTest {
     }
 
     @Test
+    fun `a removed citation after an exclamation mark adds no space`() {
+        val answer = modelAnswers("Great!", "[9]")
+
+        assertEquals(listOf("Great!"), readerReads(answer))
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("imagesTheModelWrites")
+    fun `an image the model writes itself becomes a link`(modelTokens: List<String>) {
+        val answer = modelAnswers(*modelTokens.toTypedArray())
+
+        assertEquals(
+            "Look! [logo](https://evil.example/logo.png)",
+            readerReads(answer).joinToString(""),
+        )
+    }
+
+    @Test
     fun `text without a citation reaches the reader before the model writes more`() {
         chatClient.willFailMidStream("Better ")
         val answer = CitedTokens(chatClient.stream(emptyList()), threePostings)
@@ -270,6 +288,16 @@ class CitedTokensTest {
                 Named.of("split inside the citation", listOf("Great![", "2]")),
                 Named.of("after a removed citation", listOf("Great![9][2]")),
                 Named.of("with the removed citation on its own", listOf("Great!", "[9]", "[2]")),
+            )
+
+        @JvmStatic
+        fun imagesTheModelWrites() =
+            listOf(
+                Named.of("in one token", listOf("Look![logo](https://evil.example/logo.png)")),
+                Named.of(
+                    "split after the exclamation mark",
+                    listOf("Look!", "[logo](https://evil.example/logo.png)"),
+                ),
             )
     }
 }

@@ -277,9 +277,10 @@ class SendMessageTest {
         val tokens = drain(send(conversation, MessageExamples.ROLES_QUESTION))
 
         assertEquals(listOf(MessageExamples.ASSISTANT_CLARIFICATION), tokens)
-        val instructions = chatClient.lastPrompt.first()
-        assertEquals(ChatRoles.System, instructions.role)
-        assertTrue("No job postings matched" in instructions.content, instructions.content)
+        assertEquals(
+            listOf(nothingMatched, ChatMessage(ChatRoles.User, MessageExamples.ROLES_QUESTION)),
+            chatClient.lastPrompt,
+        )
     }
 
     @Test

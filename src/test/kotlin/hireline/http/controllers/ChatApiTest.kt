@@ -142,6 +142,19 @@ class ChatApiTest : ApiTest() {
     }
 
     @Test
+    fun `POST messages searches the postings with the exact question the user asked`() {
+        val conversation = scenario.conversation()
+        provider.willAnswer(MessageExamples.ASSISTANT_CLARIFICATION)
+
+        api.sendMessage(conversation.id.toString(), MessageExamples.ROLES_QUESTION)
+
+        assertEquals(
+            listOf(MessageExamples.ROLES_QUESTION),
+            embeddingsProvider.lastRequest.input,
+        )
+    }
+
+    @Test
     fun `POST regenerate streams token and done SSE events and replaces the last assistant answer`() {
         val conversation = scenario.conversation { userMessage(MessageExamples.TAGLINE_PROMPT) }
         val previousAnswer =
