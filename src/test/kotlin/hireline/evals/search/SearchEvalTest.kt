@@ -71,6 +71,24 @@ class SearchEvalTest {
     }
 
     @Test
+    fun `caps the best possible total at the postings its search returns at most`() {
+        val eval =
+            eval(
+                stored = listOf(KOTLIN, AGENTS, TECH_LEAD),
+                returned = listOf(match(KOTLIN, 0.31)),
+                withoutLimits = listOf(match(KOTLIN, 0.31)),
+                maxPostings = 2,
+            )
+        val threeExpected =
+            question(expected = listOf(KOTLIN, AGENTS, TECH_LEAD), unwanted = listOf())
+
+        val score = eval.run(listOf(threeExpected))
+
+        assertEquals(2, score.maxPostings)
+        assertEquals(2, score.bestPossibleFound)
+    }
+
+    @Test
     fun `names the stale label of a question that is in the file twice`() {
         val eval = eval(stored = listOf(KOTLIN), returned = listOf(), withoutLimits = listOf())
         val stale = question(expected = listOf(KOTLIN, AGENTS), unwanted = listOf())
@@ -110,12 +128,13 @@ class SearchEvalTest {
         stored: List<String>,
         returned: List<PostingMatchDto>,
         withoutLimits: List<PostingMatchDto>,
+        maxPostings: Int = 5,
     ) =
         SearchEval(
             storedPostings = { stored.map(::summary) },
             search = { returned },
             searchWithoutLimits = { withoutLimits },
-            maxPostings = 5,
+            maxPostings = maxPostings,
         )
 
     private fun resultsByQuestion(vararg results: Pair<String, List<PostingMatchDto>>) =

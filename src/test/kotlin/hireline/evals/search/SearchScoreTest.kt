@@ -35,7 +35,11 @@ class SearchScoreTest {
                     fourFoundAndOneUnwanted,
                     fourFoundAndOneUnwanted,
                 ),
-                QuestionScore(question(), oneFoundAndOneUnwanted, oneFoundAndOneUnwanted),
+                QuestionScore(
+                    question(unwanted = listOf(TECH_LEAD, "tech-lead-java-lima")),
+                    oneFoundAndOneUnwanted,
+                    oneFoundAndOneUnwanted,
+                ),
             )
 
         val score = SearchScore(questions, maxPostings = 5)
@@ -44,20 +48,21 @@ class SearchScoreTest {
         assertEquals(5, score.expectedFound)
         assertEquals(8, score.expectedCount)
         assertEquals(2, score.unwantedReturned)
-        assertEquals(2, score.unwantedCount)
+        assertEquals(3, score.unwantedCount)
     }
 
     @Test
     fun `totals unwanted postings and expect-nothing questions over all questions`() {
         val returned = listOf(ranked(KOTLIN, 1, 0.31), ranked(TECH_LEAD, 2, 0.45))
-        val labelled = QuestionScore(question(), returned, returned)
+        val labeled = QuestionScore(question(), returned, returned)
         val passing = QuestionScore(nothingExpected(), emptyList(), returned)
         val failing = QuestionScore(nothingExpected(), returned, returned)
+        val nothingFound = QuestionScore(question(), emptyList(), returned)
 
-        val score = SearchScore(listOf(labelled, passing, failing), maxPostings = 5)
+        val score = SearchScore(listOf(labeled, passing, failing, nothingFound), maxPostings = 5)
 
         assertEquals(1, score.unwantedReturned)
-        assertEquals(1, score.unwantedCount)
+        assertEquals(2, score.unwantedCount)
         assertEquals(1, score.expectNothingPassed)
         assertEquals(2, score.expectNothingCount)
     }

@@ -53,6 +53,7 @@ class QuestionScoreTest {
         val score = QuestionScore(question(), expected, expected + unwantedBeyondLimit)
 
         assertEquals(emptyList<RankedPosting>(), score.unwantedReturned)
+        assertEquals(1, score.unwantedCount)
     }
 
     @Test
