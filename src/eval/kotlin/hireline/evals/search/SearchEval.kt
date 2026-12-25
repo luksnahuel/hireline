@@ -12,13 +12,13 @@ class SearchEval(
     private val searchWithoutLimits: QueryHandler<SearchPostings, List<PostingMatchDto>>,
     private val maxPostings: Int,
 ) {
-    fun run(questions: List<SearchQuestion>): SearchScore {
+    fun run(questions: List<LabeledQuestion>): SearchScore {
         val externalIds = storedPostings.handle(GetPostings).associate { it.id to it.externalId }
         requireStored(questions, externalIds.values.toSet())
         return SearchScore(questions.map { score(it, externalIds) }, maxPostings)
     }
 
-    private fun requireStored(questions: List<SearchQuestion>, stored: Set<String>) {
+    private fun requireStored(questions: List<LabeledQuestion>, stored: Set<String>) {
         val stale =
             questions
                 .associate { it.question to it.labelsMissingFrom(stored) }
@@ -26,10 +26,13 @@ class SearchEval(
         if (stale.isNotEmpty()) throw StaleLabelsError(stale)
     }
 
-    private fun score(labels: SearchQuestion, externalIds: Map<String, String>): QuestionScore {
-        val query = SearchPostings(labels.question)
+    private fun score(
+        labeledQuestion: LabeledQuestion,
+        externalIds: Map<String, String>,
+    ): QuestionScore {
+        val query = SearchPostings(labeledQuestion.question)
         return QuestionScore(
-            labels = labels,
+            labeledQuestion = labeledQuestion,
             returned = ranked(search.handle(query), externalIds),
             everyPosting = ranked(searchWithoutLimits.handle(query), externalIds),
         )

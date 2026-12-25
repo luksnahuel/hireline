@@ -37,7 +37,7 @@ class SearchEvalTest {
     @ParameterizedTest
     @MethodSource("staleLabels")
     fun `stops before searching and names a label whose posting is not stored`(
-        labels: SearchQuestion,
+        labels: LabeledQuestion,
     ) {
         val eval =
             SearchEval(

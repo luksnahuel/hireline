@@ -1,7 +1,7 @@
 package hireline.testsupport.evals.search
 
+import hireline.evals.search.LabeledQuestion
 import hireline.evals.search.RankedPosting
-import hireline.evals.search.SearchQuestion
 
 object SearchEvalExamples {
     const val QUESTION = "Which remote Kotlin roles are there?"
@@ -14,7 +14,7 @@ object SearchEvalExamples {
         question: String = QUESTION,
         expected: List<String> = listOf(KOTLIN, AGENTS),
         unwanted: List<String> = listOf(TECH_LEAD),
-    ) = SearchQuestion(question, expected, unwanted)
+    ) = LabeledQuestion(question, expected, unwanted)
 
     fun nothingExpected() = question(NOTHING_QUESTION, emptyList(), emptyList())
 

@@ -26,7 +26,7 @@ object SearchEvalMain {
     }
 
     private fun report(labels: Path): String {
-        val questions = Json.decodeFromString<List<SearchQuestion>>(labels.readText())
+        val questions = Json.decodeFromString<List<LabeledQuestion>>(labels.readText())
         val env = Env.load()
         return Database(DatabaseSettings.fromEnv(env)).use { database ->
             OpenAiEmbeddingsClient(Settings.embeddingSettingsFromEnv(env)).use { embeddings ->
