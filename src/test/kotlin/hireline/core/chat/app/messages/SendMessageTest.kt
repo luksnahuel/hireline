@@ -1,9 +1,11 @@
 package hireline.core.chat.app.messages
 
 import hireline.core.chat.app.messages.models.AnswerStream
+import hireline.core.chat.domain.conversations.Conversation
 import hireline.core.chat.domain.messages.EmptyMessageError
 import hireline.core.chat.domain.messages.Roles
 import hireline.core.sharedkernel.InvalidIdError
+import hireline.platform.embeddings.EmbeddingsProviderError
 import hireline.platform.llm.ChatMessage
 import hireline.platform.llm.ChatRoles
 import hireline.platform.llm.LlmIncompleteAnswerError
@@ -11,7 +13,10 @@ import hireline.platform.llm.LlmProviderError
 import hireline.platform.time.Clock
 import hireline.testsupport.core.chat.conversations.ConversationExamples
 import hireline.testsupport.core.chat.conversations.conversation
+import hireline.testsupport.core.chat.messages.FakePostingSearch
 import hireline.testsupport.core.chat.messages.MessageExamples
+import hireline.testsupport.core.chat.messages.foundPosting
+import hireline.testsupport.core.postings.postings.PostingExamples
 import hireline.testsupport.fixtures.MemoryRepositoryProvider
 import hireline.testsupport.fixtures.RepositoryProvider
 import hireline.testsupport.fixtures.ScenarioBuilder
@@ -64,6 +69,7 @@ class SendMessageTest {
 
         assertEquals(
             listOf(
+                nothingMatched,
                 ChatMessage(ChatRoles.User, MessageExamples.HIRING_BRIEF),
                 ChatMessage(ChatRoles.Assistant, MessageExamples.ASSISTANT_CLARIFICATION),
                 ChatMessage(ChatRoles.User, MessageExamples.FOLLOW_UP_STACK),
@@ -86,6 +92,7 @@ class SendMessageTest {
 
         assertEquals(
             listOf(
+                nothingMatched,
                 ChatMessage(ChatRoles.User, MessageExamples.HIRING_BRIEF),
                 ChatMessage(ChatRoles.User, MessageExamples.FOLLOW_UP_STACK),
             ),
@@ -193,6 +200,154 @@ class SendMessageTest {
         )
     }
 
+    @Test
+    fun `a cited posting reaches the reader and the stored answer as its link`() {
+        val conversation = scenario.conversation()
+        postingSearch.willFind(foundPosting())
+        chatClient.willAnswer("Try [1].")
+
+        val tokens = drain(send(conversation, MessageExamples.ROLES_QUESTION))
+
+        assertEquals(listOf("Try $KOTLIN_LINK."), tokens)
+        assertEquals("Try $KOTLIN_LINK.", storedTextsOf(conversation).last())
+    }
+
+    @Test
+    fun `the model is given the found postings ahead of the history`() {
+        val conversation = scenario.conversation()
+        postingSearch.willFind(foundPosting())
+        chatClient.willAnswer("Try [1].")
+
+        drain(send(conversation, MessageExamples.ROLES_QUESTION))
+
+        assertEquals(
+            listOf(
+                NumberedPostings(listOf(foundPosting())).instructions(),
+                ChatMessage(ChatRoles.User, MessageExamples.ROLES_QUESTION),
+            ),
+            chatClient.lastPrompt,
+        )
+    }
+
+    @Test
+    fun `a follow-up question is searched together with the question before it`() {
+        val conversation = scenario.conversation {
+            userMessage(MessageExamples.ROLES_QUESTION)
+            assistantMessage(MessageExamples.ASSISTANT_CLARIFICATION)
+        }
+        chatClient.willAnswer(MessageExamples.ROLE_DESCRIPTION)
+
+        drain(send(conversation, MessageExamples.COUNTRY_FOLLOW_UP))
+
+        assertEquals(
+            "${MessageExamples.ROLES_QUESTION}\n${MessageExamples.COUNTRY_FOLLOW_UP}",
+            postingSearch.lastQuestion,
+        )
+    }
+
+    @Test
+    fun `only the last three user messages are searched, oldest first`() {
+        val conversation = scenario.conversation {
+            userMessage(MessageExamples.HIRING_BRIEF)
+            userMessage(MessageExamples.FOLLOW_UP_STACK)
+            userMessage(MessageExamples.ROLES_QUESTION)
+            assistantMessage(MessageExamples.ASSISTANT_CLARIFICATION)
+            userMessage(MessageExamples.COUNTRY_FOLLOW_UP)
+        }
+        chatClient.willAnswer(MessageExamples.ROLE_DESCRIPTION)
+
+        drain(send(conversation, MessageExamples.TAGLINE_PROMPT))
+
+        assertEquals(
+            listOf(
+                    MessageExamples.ROLES_QUESTION,
+                    MessageExamples.COUNTRY_FOLLOW_UP,
+                    MessageExamples.TAGLINE_PROMPT,
+                )
+                .joinToString("\n"),
+            postingSearch.lastQuestion,
+        )
+    }
+
+    @Test
+    fun `with nothing found the model is still called and told that nothing matched`() {
+        val conversation = scenario.conversation()
+        chatClient.willAnswer(MessageExamples.ASSISTANT_CLARIFICATION)
+
+        val tokens = drain(send(conversation, MessageExamples.ROLES_QUESTION))
+
+        assertEquals(listOf(MessageExamples.ASSISTANT_CLARIFICATION), tokens)
+        val instructions = chatClient.lastPrompt.first()
+        assertEquals(ChatRoles.System, instructions.role)
+        assertTrue("No job postings matched" in instructions.content, instructions.content)
+    }
+
+    @Test
+    fun `with nothing found bracketed numbers stay as the model wrote them`() {
+        val conversation = scenario.conversation()
+        chatClient.willAnswer("Read items[0]", " first.")
+
+        val tokens = drain(send(conversation, MessageExamples.TAGLINE_PROMPT))
+
+        assertEquals(listOf("Read items[0]", " first."), tokens)
+        assertEquals("Read items[0] first.", storedTextsOf(conversation).last())
+    }
+
+    @Test
+    fun `an answer with nothing left after its citations fails and can be regenerated`() {
+        val conversation = scenario.conversation()
+        postingSearch.willFind(foundPosting(), foundPosting(), foundPosting())
+        chatClient.willAnswer("[7]")
+
+        val stream = send(conversation, MessageExamples.ROLES_QUESTION)
+
+        assertThrows<LlmIncompleteAnswerError> { drain(stream) }
+        assertEquals(listOf(MessageExamples.ROLES_QUESTION), storedTextsOf(conversation))
+        chatClient.willAnswer("Try [1].")
+        drain(regenerate.handle(Regenerate(conversation.id.toString())))
+        assertEquals(
+            listOf(MessageExamples.ROLES_QUESTION, "Try $KOTLIN_LINK."),
+            storedTextsOf(conversation),
+        )
+    }
+
+    @Test
+    fun `an answer with only whitespace left after its citations is not stored`() {
+        val conversation = scenario.conversation()
+        postingSearch.willFind(foundPosting())
+        chatClient.willAnswer(" ", "[7]", "\n")
+
+        val stream = send(conversation, MessageExamples.ROLES_QUESTION)
+
+        assertThrows<LlmIncompleteAnswerError> { drain(stream) }
+        assertEquals(listOf(MessageExamples.ROLES_QUESTION), storedTextsOf(conversation))
+    }
+
+    @Test
+    fun `when the posting search fails the user message stays saved and no answer is stored`() {
+        val conversation = scenario.conversation()
+        postingSearch.willFail(EmbeddingsProviderError.answered(503, "service unavailable"))
+
+        assertThrows<EmbeddingsProviderError> {
+            send(conversation, MessageExamples.ROLES_QUESTION)
+        }
+
+        assertEquals(listOf(MessageExamples.ROLES_QUESTION), storedTextsOf(conversation))
+        assertEquals(emptyList<List<ChatMessage>>(), chatClient.prompts)
+    }
+
+    @Test
+    fun `closing an answer built from postings closes the LLM stream`() {
+        val conversation = scenario.conversation()
+        postingSearch.willFind(foundPosting())
+        chatClient.willAnswer("Try ", "[1].")
+
+        send(conversation, MessageExamples.ROLES_QUESTION).use { stream -> stream.nextToken() }
+
+        assertTrue(chatClient.lastStreamClosed)
+        assertEquals(listOf(MessageExamples.ROLES_QUESTION), storedTextsOf(conversation))
+    }
+
     @BeforeEach
     fun stopClock() {
         Clock.stoppedAt(ConversationExamples.DEFAULT_CREATED_AT)
@@ -203,16 +358,30 @@ class SendMessageTest {
         Clock.live()
     }
 
+    private fun send(conversation: Conversation, text: String): AnswerStream =
+        handler.handle(SendMessage(conversation.id.toString(), text))
+
     private fun drain(stream: AnswerStream): List<String> = stream.use {
         generateSequence { it.nextToken() }.toList()
     }
 
+    private fun storedTextsOf(conversation: Conversation): List<String> =
+        repositories.messages.historyOf(conversation.id).map { it.text }
+
     private val repositories: RepositoryProvider = MemoryRepositoryProvider()
     private val scenario = ScenarioBuilder(repositories)
     private val chatClient = FakeChatClient()
-    private val handler = SendMessage.Handler(repositories.messages, chatClient)
+    private val postingSearch = FakePostingSearch()
+    private val groundedAnswers = GroundedAnswers(postingSearch, chatClient)
+    private val handler = SendMessage.Handler(repositories.messages, groundedAnswers)
+    private val regenerate =
+        Regenerate.Handler(repositories.conversations, repositories.messages, groundedAnswers)
+    private val nothingMatched = NumberedPostings(emptyList()).instructions()
 
     companion object {
+        private const val KOTLIN_LINK =
+            "[Senior Kotlin Engineer — Acme Payments](${PostingExamples.URL_KOTLIN})"
+
         @JvmStatic
         fun blankTexts() =
             listOf(

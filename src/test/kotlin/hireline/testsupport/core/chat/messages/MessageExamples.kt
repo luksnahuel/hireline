@@ -13,6 +13,8 @@ object MessageExamples {
     const val TAGLINE_PROMPT = "Draft a concise tagline for an engineering hiring platform."
     const val INITIAL_TAGLINE = "Hire engineers faster."
     const val REVISED_TAGLINE = "Better engineering hires, less noise."
+    const val ROLES_QUESTION = "Which remote Kotlin roles are there?"
+    const val COUNTRY_FOLLOW_UP = "And the ones in Chile?"
     val DEFAULT_CREATED_AT: Instant = Instant.parse("2026-03-10T09:01:00Z")
 
     val userPrompts = TestExamples(HIRING_BRIEF, FOLLOW_UP_STACK, TAGLINE_PROMPT)

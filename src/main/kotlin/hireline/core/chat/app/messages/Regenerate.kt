@@ -9,13 +9,12 @@ import hireline.core.chat.domain.messages.NothingToRegenerateError
 import hireline.core.chat.domain.messages.Roles
 import hireline.platform.bus.Command
 import hireline.platform.bus.CommandHandler
-import hireline.platform.llm.ChatClient
 
 data class Regenerate(val conversationId: String) : Command<AnswerStream> {
     class Handler(
         private val conversations: Conversations,
         private val messages: Messages,
-        private val chatClient: ChatClient,
+        private val groundedAnswers: GroundedAnswers,
     ) : CommandHandler<Regenerate, AnswerStream> {
         override fun handle(command: Regenerate): AnswerStream {
             val conversationId = ConversationId(command.conversationId)
@@ -26,10 +25,12 @@ data class Regenerate(val conversationId: String) : Command<AnswerStream> {
             }
 
             val lastMessage = history.last()
-            val prompt = ConversationPrompt.forRegeneration(history)
-            val tokens = chatClient.stream(prompt.messages)
+            val tokens = groundedAnswers.answerTo(withoutAnswerBeingReplaced(history))
             return AnswerStream(tokens) { text -> keepAnswer(conversationId, lastMessage, text) }
         }
+
+        private fun withoutAnswerBeingReplaced(history: List<Message>): List<Message> =
+            if (history.last().role == Roles.Assistant) history.dropLast(1) else history
 
         private fun keepAnswer(
             conversationId: ConversationId,

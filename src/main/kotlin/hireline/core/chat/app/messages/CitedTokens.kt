@@ -8,6 +8,7 @@ internal class CitedTokens(
     private val postings: NumberedPostings,
 ) : TokenStream {
     private var held = ""
+    private var lastWritten: Char? = null
 
     override fun nextToken(): String? {
         while (true) {
@@ -16,7 +17,10 @@ internal class CitedTokens(
             val holdFrom = UNFINISHED_CITATION.find(text)?.range?.first ?: text.length
             held = text.substring(holdFrom)
             val ready = withLinks(text.substring(0, holdFrom))
-            if (ready.isNotEmpty()) return ready
+            if (ready.isNotEmpty()) {
+                lastWritten = ready.last()
+                return ready
+            }
         }
     }
 
@@ -24,8 +28,21 @@ internal class CitedTokens(
 
     private fun releaseHeld(): String? = held.ifEmpty { null }.also { held = "" }
 
-    private fun withLinks(text: String): String =
-        CITATION.replace(text) { citation -> linksFor(citation.groupValues[1]) }
+    private fun withLinks(text: String): String {
+        val written = StringBuilder()
+        var copiedUpTo = 0
+        for (citation in CITATION.findAll(text)) {
+            written.append(text, copiedUpTo, citation.range.first)
+            val links = linksFor(citation.groupValues[1])
+            if (wouldMakeAnImage(written.lastOrNull() ?: lastWritten, links)) written.append(' ')
+            written.append(links)
+            copiedUpTo = citation.range.last + 1
+        }
+        return written.append(text, copiedUpTo, text.length).toString()
+    }
+
+    private fun wouldMakeAnImage(preceding: Char?, links: String): Boolean =
+        preceding == '!' && links.startsWith('[')
 
     private fun linksFor(citedNumbers: String): String =
         citedNumbers.split(',').mapNotNull { linkFor(it.trim()) }.joinToString(", ")

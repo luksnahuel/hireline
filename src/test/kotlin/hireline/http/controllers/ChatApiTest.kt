@@ -8,6 +8,8 @@ import hireline.testsupport.core.chat.conversations.conversation
 import hireline.testsupport.core.chat.messages.MessageExamples
 import hireline.testsupport.core.chat.messages.assistantMessage
 import hireline.testsupport.core.chat.messages.userMessage
+import hireline.testsupport.core.postings.postings.PostingExamples
+import hireline.testsupport.core.postings.postings.posting
 import hireline.testsupport.platform.llm.FakeLlmProvider
 import hireline.testsupport.testing.ApiTest
 import hireline.testsupport.testing.HirelineApi
@@ -22,6 +24,7 @@ import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Named
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -95,6 +98,47 @@ class ChatApiTest : ApiTest() {
             ),
             stored.map { it.role to it.text },
         )
+    }
+
+    @Test
+    fun `POST messages answers from the stored postings with their public URLs`() {
+        scenario.posting {
+            title(PostingExamples.TITLE_KOTLIN)
+            company(PostingExamples.COMPANY_ACME)
+            publicUrl(PostingExamples.URL_KOTLIN)
+            remote(true)
+            countries(listOf("CL"))
+            seniority("senior")
+            chunk {
+                content(PostingExamples.CHUNK_ABOUT)
+                embedding(PostingExamples.vector1024(1))
+            }
+        }
+        val conversation = scenario.conversation()
+        provider.willAnswer("Try [1].")
+
+        val answer = api.sendMessage(conversation.id.toString(), MessageExamples.ROLES_QUESTION)
+
+        assertEquals(
+            "Try [Senior Kotlin Engineer — Acme Payments](${PostingExamples.URL_KOTLIN}).",
+            answer.tokens.joinToString(""),
+        )
+        val instructions = provider.lastRequest.messages.first()
+        assertEquals("system", instructions.role)
+        val expectedBlock =
+            listOf(
+                    "<posting number=\"1\">",
+                    "Title: ${PostingExamples.TITLE_KOTLIN}",
+                    "Company: ${PostingExamples.COMPANY_ACME}",
+                    "Remote: yes",
+                    "Countries: CL",
+                    "Seniority: senior",
+                    "Excerpt:",
+                    PostingExamples.CHUNK_ABOUT,
+                    "</posting>",
+                )
+                .joinToString("\n")
+        assertTrue(instructions.content.endsWith(expectedBlock), instructions.content)
     }
 
     @Test
@@ -363,6 +407,11 @@ class ChatApiTest : ApiTest() {
         } finally {
             paused.release()
         }
+    }
+
+    @BeforeEach
+    fun embedTheQuestion() {
+        embeddingsProvider.willReturn(listOf(PostingExamples.vector1024(1).toFloatList()))
     }
 
     companion object {
