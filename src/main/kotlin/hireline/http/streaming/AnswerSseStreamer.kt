@@ -7,21 +7,13 @@ import io.javalin.http.Context
 import io.javalin.http.HandlerType
 import io.javalin.http.sse.SseClient
 import io.javalin.http.sse.SseHandler
-import java.time.Duration
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.serialization.json.Json
 import org.slf4j.LoggerFactory
 
 class AnswerSseStreamer(
     private val errorResponder: ErrorResponder,
-    private val heartbeatInterval: Duration,
+    private val heartbeat: SseHeartbeat,
 ) {
-    init {
-        require(heartbeatInterval > Duration.ZERO) {
-            "heartbeatInterval must be positive: $heartbeatInterval"
-        }
-    }
-
     fun stream(ctx: Context, answer: AnswerStream) {
         val method = ctx.method()
         val path = ctx.path()
@@ -35,39 +27,35 @@ class AnswerSseStreamer(
         answer: AnswerStream,
     ) {
         client.onClose { answer.close() }
-        val writeLock = Any()
-        val streaming = AtomicBoolean(true)
-        val heartbeat = startHeartbeat(client, writeLock, streaming)
         try {
             answer.use {
-                while (!client.terminated()) {
-                    val token = answer.nextToken()
-                    if (token == null) {
-                        streaming.set(false)
-                        send(
-                            client,
-                            writeLock,
-                            "done",
-                            Json.encodeToString(DoneEvent(answer.messageId)),
-                        )
-                        return
-                    }
-                    send(client, writeLock, "token", Json.encodeToString(TokenEvent(token)))
-                }
+                heartbeat.beatWhile(client) { sendTokens(client, answer) }
+                if (!client.terminated()) sendDone(client, answer)
             }
         } catch (e: UpstreamError) {
-            streaming.set(false)
             logUpstreamError(method, path, e)
-            send(
-                client,
-                writeLock,
-                "error",
-                Json.encodeToString(errorResponder.responseOf(e)),
-            )
-        } finally {
-            streaming.set(false)
-            heartbeat.interrupt()
-            heartbeat.join()
+            sendError(client, e)
+        }
+    }
+
+    private fun sendTokens(client: SseClient, answer: AnswerStream) {
+        while (!client.terminated()) {
+            val token = answer.nextToken() ?: return
+            send(client, "token", Json.encodeToString(TokenEvent(token)))
+        }
+    }
+
+    private fun sendDone(client: SseClient, answer: AnswerStream) {
+        send(client, "done", Json.encodeToString(DoneEvent(answer.messageId)))
+    }
+
+    private fun sendError(client: SseClient, error: UpstreamError) {
+        send(client, "error", Json.encodeToString(errorResponder.responseOf(error)))
+    }
+
+    private fun send(client: SseClient, event: String, data: String) {
+        if (!client.terminated()) {
+            client.sendEvent(event, data)
         }
     }
 
@@ -81,33 +69,6 @@ class AnswerSseStreamer(
                 error.javaClass.simpleName,
                 error.message,
             )
-    }
-
-    private fun send(client: SseClient, writeLock: Any, event: String, data: String) {
-        synchronized(writeLock) {
-            if (!client.terminated()) {
-                client.sendEvent(event, data)
-            }
-        }
-    }
-
-    private fun startHeartbeat(
-        client: SseClient,
-        writeLock: Any,
-        streaming: AtomicBoolean,
-    ): Thread = Thread.startVirtualThread {
-        while (streaming.get() && !client.terminated()) {
-            try {
-                Thread.sleep(heartbeatInterval.toMillis())
-            } catch (_: InterruptedException) {
-                return@startVirtualThread
-            }
-            synchronized(writeLock) {
-                if (streaming.get() && !client.terminated()) {
-                    client.sendComment("")
-                }
-            }
-        }
     }
 
     private val log = LoggerFactory.getLogger(AnswerSseStreamer::class.java)
