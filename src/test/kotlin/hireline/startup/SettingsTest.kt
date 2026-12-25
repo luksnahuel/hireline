@@ -23,6 +23,25 @@ class SettingsTest {
     }
 
     @Test
+    fun `loads database and embedding settings without any LLM settings`() {
+        val env =
+            Env(
+                mapOf(
+                    "DB_URL" to "jdbc:postgresql://localhost:5432/hireline",
+                    "DB_USER" to "hireline",
+                    "DB_PASSWORD" to "pw",
+                    "EMBEDDING_MODEL" to "text-embedding-3-large",
+                ),
+            )
+
+        val database = DatabaseSettings.fromEnv(env)
+        val embeddings = Settings.embeddingSettingsFromEnv(env)
+
+        assertEquals("jdbc:postgresql://localhost:5432/hireline", database.url)
+        assertEquals("text-embedding-3-large", embeddings.model)
+    }
+
+    @Test
     fun `parses defaults including 15-second SSE heartbeat, embeddings, Get on Board, and redacts secrets in toString`() {
         val settings =
             Settings.fromEnv(

@@ -96,7 +96,7 @@ class SearchPostingsHandler(
 
     companion object {
         const val DEFAULT_MAX_POSTINGS = 5
-        const val DEFAULT_MAX_DISTANCE = 0.6
+        const val DEFAULT_MAX_DISTANCE = 0.5
         private const val DISTANCE = "distance"
     }
 }

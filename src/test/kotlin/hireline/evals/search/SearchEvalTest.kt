@@ -1,0 +1,128 @@
+package hireline.evals.search
+
+import hireline.core.postings.app.postings.models.PostingMatchDto
+import hireline.core.postings.app.postings.models.PostingSummaryDto
+import hireline.testsupport.evals.search.SearchEvalExamples.AGENTS
+import hireline.testsupport.evals.search.SearchEvalExamples.KOTLIN
+import hireline.testsupport.evals.search.SearchEvalExamples.QUESTION
+import hireline.testsupport.evals.search.SearchEvalExamples.TECH_LEAD
+import hireline.testsupport.evals.search.SearchEvalExamples.question
+import hireline.testsupport.evals.search.SearchEvalExamples.ranked
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Named
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
+
+class SearchEvalTest {
+    @Test
+    fun `ranks postings by external id and finds the cut ones in the search without limits`() {
+        val eval =
+            eval(
+                stored = listOf(KOTLIN, AGENTS, TECH_LEAD),
+                returned = listOf(match(KOTLIN, 0.31)),
+                withoutLimits = listOf(match(KOTLIN, 0.31), match(AGENTS, 0.53)),
+            )
+
+        val score = eval.run(listOf(question())).questions.single()
+
+        assertEquals(listOf(ranked(KOTLIN, 1, 0.31, title = titleOf(KOTLIN))), score.returned)
+        assertEquals(
+            mapOf(AGENTS to ranked(AGENTS, 2, 0.53, title = titleOf(AGENTS))),
+            score.expectedMissing,
+        )
+    }
+
+    @ParameterizedTest
+    @MethodSource("staleLabels")
+    fun `stops before searching and names a label whose posting is not stored`(
+        labels: SearchQuestion,
+    ) {
+        val eval =
+            SearchEval(
+                storedPostings = { listOf(summary(KOTLIN)) },
+                search = { error("searched with stale labels") },
+                searchWithoutLimits = { error("searched with stale labels") },
+                maxPostings = 5,
+            )
+
+        val error = assertThrows(StaleLabelsError::class.java) { eval.run(listOf(labels)) }
+
+        assertEquals(mapOf(QUESTION to listOf(AGENTS)), error.labelsByQuestion)
+        assertEquals(
+            "Stale labels, no stored posting has these external ids:\n  $QUESTION: $AGENTS",
+            error.message,
+        )
+    }
+
+    private fun eval(
+        stored: List<String>,
+        returned: List<PostingMatchDto>,
+        withoutLimits: List<PostingMatchDto>,
+    ) =
+        SearchEval(
+            storedPostings = { stored.map(::summary) },
+            search = { returned },
+            searchWithoutLimits = { withoutLimits },
+            maxPostings = 5,
+        )
+
+    private fun summary(externalId: String) =
+        PostingSummaryDto(
+            id = idOf(externalId),
+            source = "getonboard",
+            externalId = externalId,
+            title = titleOf(externalId),
+            company = "Acme",
+            publicUrl = "https://www.getonbrd.com/jobs/$externalId",
+            remote = true,
+            remoteModality = "fully_remote",
+            countries = listOf("AR"),
+            lang = "en",
+            seniority = "senior",
+            modality = "full_time",
+            tags = emptyList(),
+            minSalary = null,
+            maxSalary = null,
+            publishedAt = null,
+            ingestedAt = "2026-12-01T00:00:00Z",
+            updatedAt = "2026-12-01T00:00:00Z",
+            chunkCount = 1,
+        )
+
+    private fun match(externalId: String, distance: Double) =
+        PostingMatchDto(
+            postingId = idOf(externalId),
+            title = titleOf(externalId),
+            company = "Acme",
+            publicUrl = "https://www.getonbrd.com/jobs/$externalId",
+            remote = true,
+            remoteModality = "fully_remote",
+            countries = listOf("AR"),
+            seniority = "senior",
+            minSalary = null,
+            maxSalary = null,
+            excerpt = "We build services in Kotlin.",
+            distance = distance,
+        )
+
+    private fun idOf(externalId: String) = "id-of-$externalId"
+
+    private fun titleOf(externalId: String) = "Title of $externalId"
+
+    companion object {
+        @JvmStatic
+        fun staleLabels() =
+            listOf(
+                Named.of(
+                    "expected",
+                    question(expected = listOf(KOTLIN, AGENTS), unwanted = listOf()),
+                ),
+                Named.of(
+                    "unwanted",
+                    question(expected = listOf(KOTLIN), unwanted = listOf(AGENTS)),
+                ),
+            )
+    }
+}

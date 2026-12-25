@@ -1,0 +1,39 @@
+package hireline.evals.search
+
+import hireline.testsupport.evals.search.SearchEvalExamples.KOTLIN
+import hireline.testsupport.evals.search.SearchEvalExamples.TECH_LEAD
+import hireline.testsupport.evals.search.SearchEvalExamples.nothingExpected
+import hireline.testsupport.evals.search.SearchEvalExamples.question
+import hireline.testsupport.evals.search.SearchEvalExamples.ranked
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+class SearchScoreTest {
+    @Test
+    fun `caps the best possible total at the postings a search can return`() {
+        val expected = (1..6).map { "senior-software-engineer-$it" }
+        val returned = expected.take(5).mapIndexed { index, id -> ranked(id, index + 1, 0.3) }
+        val sixExpected = QuestionScore(question(expected = expected), returned, returned)
+
+        val score = SearchScore(listOf(sixExpected), maxPostings = 5)
+
+        assertEquals(5, score.expectedFound)
+        assertEquals(6, score.expectedCount)
+        assertEquals(5, score.bestPossibleFound)
+    }
+
+    @Test
+    fun `totals unwanted postings and expect-nothing questions over all questions`() {
+        val returned = listOf(ranked(KOTLIN, 1, 0.31), ranked(TECH_LEAD, 2, 0.45))
+        val labelled = QuestionScore(question(), returned, returned)
+        val passing = QuestionScore(nothingExpected(), emptyList(), returned)
+        val failing = QuestionScore(nothingExpected(), returned, returned)
+
+        val score = SearchScore(listOf(labelled, passing, failing), maxPostings = 5)
+
+        assertEquals(1, score.unwantedReturned)
+        assertEquals(1, score.unwantedCount)
+        assertEquals(1, score.expectNothingPassed)
+        assertEquals(2, score.expectNothingCount)
+    }
+}

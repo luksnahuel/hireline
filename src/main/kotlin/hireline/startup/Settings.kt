@@ -21,6 +21,29 @@ class Settings(
 
         fun fromEnv(values: Map<String, String>): Settings = fromEnv(Env(values))
 
+        fun embeddingSettingsFromEnv(env: Env): EmbeddingSettings =
+            EmbeddingSettings(
+                baseUrl = env.stringOr("EMBEDDING_BASE_URL", DEFAULT_EMBEDDING_BASE_URL),
+                apiKey = env.stringOr("EMBEDDING_API_KEY", DEFAULT_EMBEDDING_API_KEY),
+                model = env.stringOr("EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL),
+                expectedDimensions =
+                    env.intOr(
+                        "EMBEDDING_DIMENSIONS",
+                        EmbeddingSettings.DEFAULT_EXPECTED_DIMENSIONS,
+                    ),
+                batchSize = env.intOr("EMBEDDING_BATCH_SIZE", EmbeddingSettings.DEFAULT_BATCH_SIZE),
+                connectTimeout =
+                    env.secondsOr(
+                        "EMBEDDING_CONNECT_TIMEOUT_SECONDS",
+                        EmbeddingSettings.DEFAULT_CONNECT_TIMEOUT,
+                    ),
+                requestTimeout =
+                    env.secondsOr(
+                        "EMBEDDING_REQUEST_TIMEOUT_SECONDS",
+                        EmbeddingSettings.DEFAULT_REQUEST_TIMEOUT,
+                    ),
+            )
+
         private fun fromEnv(env: Env): Settings =
             Settings(
                 database = DatabaseSettings.fromEnv(env),
@@ -48,29 +71,6 @@ class Settings(
                     ),
             )
         }
-
-        private fun embeddingSettingsFromEnv(env: Env): EmbeddingSettings =
-            EmbeddingSettings(
-                baseUrl = env.stringOr("EMBEDDING_BASE_URL", DEFAULT_EMBEDDING_BASE_URL),
-                apiKey = env.stringOr("EMBEDDING_API_KEY", DEFAULT_EMBEDDING_API_KEY),
-                model = env.stringOr("EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL),
-                expectedDimensions =
-                    env.intOr(
-                        "EMBEDDING_DIMENSIONS",
-                        EmbeddingSettings.DEFAULT_EXPECTED_DIMENSIONS,
-                    ),
-                batchSize = env.intOr("EMBEDDING_BATCH_SIZE", EmbeddingSettings.DEFAULT_BATCH_SIZE),
-                connectTimeout =
-                    env.secondsOr(
-                        "EMBEDDING_CONNECT_TIMEOUT_SECONDS",
-                        EmbeddingSettings.DEFAULT_CONNECT_TIMEOUT,
-                    ),
-                requestTimeout =
-                    env.secondsOr(
-                        "EMBEDDING_REQUEST_TIMEOUT_SECONDS",
-                        EmbeddingSettings.DEFAULT_REQUEST_TIMEOUT,
-                    ),
-            )
 
         private fun defaultEmbeddings() =
             EmbeddingSettings(

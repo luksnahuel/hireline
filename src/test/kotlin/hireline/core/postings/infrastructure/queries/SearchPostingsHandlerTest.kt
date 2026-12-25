@@ -126,7 +126,7 @@ class SearchPostingsHandlerTest : DbTest() {
 
     @Test
     fun `keeps a posting exactly at the distance limit`() {
-        val atLimit = scenario.posting { chunkAt(vector(2f, 4f, 2f, 1f)) }
+        val atLimit = scenario.posting { chunkAt(vector(1f, 1f, 1f, 1f)) }
 
         val matches = search()
 
@@ -136,7 +136,7 @@ class SearchPostingsHandlerTest : DbTest() {
     @Test
     fun `leaves out a posting just beyond the distance limit`() {
         val related = scenario.posting { chunkAt(vector(1f)) }
-        scenario.posting { chunkAt(vectorAtDistance(0.601)) }
+        scenario.posting { chunkAt(vectorAtDistance(0.501)) }
 
         val matches = search()
 
