@@ -31,6 +31,7 @@ class ChatCompletionsClientTest {
         provider.willAnswer("Better engineering hires, ", "less noise.")
         val prompt =
             listOf(
+                ChatMessage(ChatRoles.System, MessageExamples.HIRING_BRIEF),
                 ChatMessage(ChatRoles.User, MessageExamples.HIRING_BRIEF),
                 ChatMessage(ChatRoles.Assistant, MessageExamples.ASSISTANT_CLARIFICATION),
                 ChatMessage(ChatRoles.User, MessageExamples.TAGLINE_PROMPT),
@@ -45,6 +46,7 @@ class ChatCompletionsClientTest {
         assertTrue(provider.lastRequest.stream)
         assertEquals(
             listOf(
+                FakeLlmProvider.ProviderMessage("system", MessageExamples.HIRING_BRIEF),
                 FakeLlmProvider.ProviderMessage("user", MessageExamples.HIRING_BRIEF),
                 FakeLlmProvider.ProviderMessage(
                     "assistant",
