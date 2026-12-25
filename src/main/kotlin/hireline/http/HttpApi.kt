@@ -6,6 +6,7 @@ import hireline.http.controllers.PostingsController
 import hireline.http.errors.ErrorResponder
 import hireline.http.json.KotlinxJsonMapper
 import hireline.http.streaming.AnswerSseStreamer
+import hireline.http.streaming.SseHeartbeat
 import hireline.platform.bus.Bus
 import io.javalin.Javalin
 import java.time.Duration
@@ -22,8 +23,8 @@ class HttpApi(
         config.jsonMapper(KotlinxJsonMapper)
         config.events.serverStopped { onStopped() }
         HealthController(dataSource).registerRoutes(config.routes)
-        ConversationsController(bus, AnswerSseStreamer(errorResponder, heartbeatInterval))
-            .registerRoutes(config.routes)
+        val answerStreamer = AnswerSseStreamer(errorResponder, SseHeartbeat(heartbeatInterval))
+        ConversationsController(bus, answerStreamer).registerRoutes(config.routes)
         PostingsController(bus).registerRoutes(config.routes)
         errorResponder.registerExceptions(config.routes)
     }
