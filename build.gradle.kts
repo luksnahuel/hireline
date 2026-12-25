@@ -120,6 +120,10 @@ tasks.named<JooqGenerate>("generateJooq") {
     doLast { postgres.stop() }
 }
 
+tasks.withType<Test>().configureEach {
+    outputs.doNotCacheIf("tests always run") { true }
+}
+
 fun Test.configureTestOutput() {
     testLogging { events("passed", "skipped", "failed") }
     addTestListener(

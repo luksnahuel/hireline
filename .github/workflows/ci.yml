@@ -40,8 +40,15 @@ jobs:
         with:
           cache-provider: basic
 
+      - name: Reuse compiled classes
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: compiled-classes-${{ hashFiles('src/**', 'gradle/**', '*.gradle.kts') }}
+          restore-keys: compiled-classes-
+
       - name: Run fast tests
-        run: ./console test:fast
+        run: ./console test:fast --build-cache
 
   integration:
     runs-on: ubuntu-26.04
@@ -62,8 +69,15 @@ jobs:
         with:
           cache-provider: basic
 
+      - name: Reuse compiled classes
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: compiled-classes-${{ hashFiles('src/**', 'gradle/**', '*.gradle.kts') }}
+          restore-keys: compiled-classes-
+
       - name: Run slow tests
-        run: ./console test:slow
+        run: ./console test:slow --build-cache
 
   jooq-drift:
     runs-on: ubuntu-26.04
