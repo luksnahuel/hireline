@@ -23,6 +23,31 @@ class SearchScoreTest {
     }
 
     @Test
+    fun `adds up every question, capping the best possible total question by question`() {
+        val sixExpected = (1..6).map { "senior-software-engineer-$it" }
+        val fourFoundAndOneUnwanted =
+            (sixExpected.take(4) + TECH_LEAD).mapIndexed { index, id -> ranked(id, index + 1, 0.3) }
+        val oneFoundAndOneUnwanted = listOf(ranked(KOTLIN, 1, 0.31), ranked(TECH_LEAD, 2, 0.45))
+        val questions =
+            listOf(
+                QuestionScore(
+                    question(expected = sixExpected),
+                    fourFoundAndOneUnwanted,
+                    fourFoundAndOneUnwanted,
+                ),
+                QuestionScore(question(), oneFoundAndOneUnwanted, oneFoundAndOneUnwanted),
+            )
+
+        val score = SearchScore(questions, maxPostings = 5)
+
+        assertEquals(7, score.bestPossibleFound)
+        assertEquals(5, score.expectedFound)
+        assertEquals(8, score.expectedCount)
+        assertEquals(2, score.unwantedReturned)
+        assertEquals(2, score.unwantedCount)
+    }
+
+    @Test
     fun `totals unwanted postings and expect-nothing questions over all questions`() {
         val returned = listOf(ranked(KOTLIN, 1, 0.31), ranked(TECH_LEAD, 2, 0.45))
         val labelled = QuestionScore(question(), returned, returned)

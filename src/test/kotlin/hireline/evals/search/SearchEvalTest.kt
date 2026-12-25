@@ -1,7 +1,9 @@
 package hireline.evals.search
 
+import hireline.core.postings.app.postings.SearchPostings
 import hireline.core.postings.app.postings.models.PostingMatchDto
 import hireline.core.postings.app.postings.models.PostingSummaryDto
+import hireline.platform.bus.QueryHandler
 import hireline.testsupport.evals.search.SearchEvalExamples.AGENTS
 import hireline.testsupport.evals.search.SearchEvalExamples.KOTLIN
 import hireline.testsupport.evals.search.SearchEvalExamples.QUESTION
@@ -32,6 +34,40 @@ class SearchEvalTest {
             mapOf(AGENTS to ranked(AGENTS, 2, 0.53, title = titleOf(AGENTS))),
             score.expectedMissing,
         )
+    }
+
+    @Test
+    fun `scores each question with the results of its own search`() {
+        val aiQuestion = "backend engineer remote AI"
+        val eval =
+            SearchEval(
+                storedPostings = { listOf(KOTLIN, AGENTS, TECH_LEAD).map(::summary) },
+                search =
+                    resultsByQuestion(
+                        QUESTION to listOf(match(KOTLIN, 0.31)),
+                        aiQuestion to listOf(match(AGENTS, 0.42)),
+                    ),
+                searchWithoutLimits =
+                    resultsByQuestion(
+                        QUESTION to listOf(match(KOTLIN, 0.31), match(TECH_LEAD, 0.53)),
+                        aiQuestion to listOf(match(AGENTS, 0.42), match(KOTLIN, 0.61)),
+                    ),
+                maxPostings = 5,
+            )
+
+        val score =
+            eval.run(
+                listOf(
+                    question(QUESTION, expected = listOf(KOTLIN, TECH_LEAD), unwanted = listOf()),
+                    question(aiQuestion, expected = listOf(AGENTS, KOTLIN), unwanted = listOf()),
+                ),
+            )
+
+        val (kotlinScore, aiScore) = score.questions
+        assertEquals(listOf(KOTLIN), kotlinScore.returned.map { it.externalId })
+        assertEquals(0.53, kotlinScore.expectedMissing.getValue(TECH_LEAD)?.distance)
+        assertEquals(listOf(AGENTS), aiScore.returned.map { it.externalId })
+        assertEquals(0.61, aiScore.expectedMissing.getValue(KOTLIN)?.distance)
     }
 
     @ParameterizedTest
@@ -67,6 +103,11 @@ class SearchEvalTest {
             searchWithoutLimits = { withoutLimits },
             maxPostings = 5,
         )
+
+    private fun resultsByQuestion(vararg results: Pair<String, List<PostingMatchDto>>) =
+        QueryHandler<SearchPostings, List<PostingMatchDto>> { query ->
+            results.toMap().getValue(query.question)
+        }
 
     private fun summary(externalId: String) =
         PostingSummaryDto(

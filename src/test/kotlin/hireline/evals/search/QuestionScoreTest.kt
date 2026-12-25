@@ -46,6 +46,26 @@ class QuestionScoreTest {
     }
 
     @Test
+    fun `does not count an unwanted posting that only the search without limits finds`() {
+        val expected = listOf(ranked(KOTLIN, 1, 0.31), ranked(AGENTS, 2, 0.42))
+        val unwantedBeyondLimit = ranked(TECH_LEAD, 3, 0.58)
+
+        val score = QuestionScore(question(), expected, expected + unwantedBeyondLimit)
+
+        assertEquals(emptyList<RankedPosting>(), score.unwantedReturned)
+    }
+
+    @Test
+    fun `does not pass a question that expects postings when nothing comes back`() {
+        val beyondLimit = ranked(KOTLIN, 1, 0.71)
+
+        val score = QuestionScore(question(), emptyList(), listOf(beyondLimit))
+
+        assertFalse(score.expectsNothing)
+        assertFalse(score.passed)
+    }
+
+    @Test
     fun `passes a question that expects nothing when nothing comes back`() {
         val beyondLimit = ranked(KOTLIN, 1, 0.71)
 
