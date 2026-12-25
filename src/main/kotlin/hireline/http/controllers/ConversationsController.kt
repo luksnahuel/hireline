@@ -1,11 +1,14 @@
-package hireline.webapi
+package hireline.http.controllers
 
 import hireline.core.chat.app.conversations.GetConversation
 import hireline.core.chat.app.conversations.StartConversation
 import hireline.core.chat.app.messages.Regenerate
 import hireline.core.chat.app.messages.SendMessage
+import hireline.http.errors.InvalidBodyError
+import hireline.http.errors.NotAcceptableError
+import hireline.http.requests.SendMessageRequest
+import hireline.http.streaming.AnswerSseStreamer
 import hireline.platform.bus.Bus
-import hireline.webapi.models.SendMessageRequest
 import io.javalin.config.RoutesConfig
 import io.javalin.http.Context
 import io.javalin.http.Header

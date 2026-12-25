@@ -1,9 +1,8 @@
-package hireline.webapi
+package hireline.http.streaming
 
 import hireline.core.chat.app.messages.models.AnswerStream
+import hireline.http.errors.ErrorResponder
 import hireline.platform.errors.UpstreamError
-import hireline.webapi.models.DoneEvent
-import hireline.webapi.models.TokenEvent
 import io.javalin.http.Context
 import io.javalin.http.HandlerType
 import io.javalin.http.sse.SseClient

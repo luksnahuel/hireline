@@ -1,11 +1,10 @@
-package hireline.webapi
+package hireline.http.errors
 
 import hireline.core.sharedkernel.DomainError
 import hireline.core.sharedkernel.NotFoundError
 import hireline.platform.errors.UpstreamError
 import hireline.platform.errors.UpstreamRateLimitedError
 import hireline.platform.errors.UpstreamTimeoutError
-import hireline.webapi.models.ErrorResponse
 import io.javalin.config.RoutesConfig
 import io.javalin.http.Context
 import io.javalin.http.HttpStatus

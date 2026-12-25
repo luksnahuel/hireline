@@ -12,7 +12,7 @@ Before writing or changing specs or tests, read docs/testing.md
 - `core/<component>/{domain,app,infrastructure}`: hexagonal business components; `core/sharedkernel` holds `Id`, `DomainError`, `NotFoundError`
 - `platform/<capability>/`: reusable technical contracts at depth-1, concrete providers in sub-packages (plain `java.net.http` for LLM/external HTTP — no LLM SDK)
 - `startup/`: env settings, DB pool, retry, Flyway migrations (`src/main/resources/db/migration`)
-- `webapi/`: thin HTTP/SSE driving adapter (`WebApp`, `ErrorResponder`, `*Controller`)
+- `http/`: thin HTTP/SSE driving adapter; the root holds only `HttpApi`, the rest is grouped by concern (`controllers`, `requests`, `streaming`, `errors`, `json`)
 
 ## Key commands
 - `./console test:fast` — fast tests (no Docker, target <3s)

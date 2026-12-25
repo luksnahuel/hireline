@@ -16,7 +16,7 @@ Cross-cutting shapes used across the codebase. Report any deviation with its rea
 
 ## Layout & stepdown order
 - One main type per file, named after it. Nest a type only when exclusive to the parent (`Handler`, `Snapshot`).
-- Keep wire-only request/event models in `webapi/models/` and return DTOs/streams in `app/<area>/models/`.
+- Keep wire-only models in `http/` beside the concern they serve (`requests/`, `streaming/`, `errors/`) and return DTOs/streams in `app/<area>/models/`.
 - Inside every class: public API at top, private helpers below in stepdown reading order, `private val log` at the bottom of the class body, and class-owned constants in `companion object` at the bottom.
 
 ## Time & `toString()`

@@ -98,14 +98,26 @@ class PersistenceAndWebArchitectureTest {
     }
 
     @Test
-    fun `webapi Controllers reside in root webapi and expose registerRoutes`() {
+    fun `http Controllers reside in http controllers and expose registerRoutes`() {
         classes()
             .that()
             .resideInAPackage("hireline..")
             .and(notInGeneratedJooq)
             .and()
             .haveSimpleNameEndingWith("Controller")
-            .should(resideInRootWebApiAndRegisterRoutes())
+            .should(resideInHttpControllersAndRegisterRoutes())
+            .check(hireline)
+    }
+
+    @Test
+    fun `only HttpApi resides in root http`() {
+        classes()
+            .that()
+            .resideInAPackage("hireline.http")
+            .and()
+            .areTopLevelClasses()
+            .should()
+            .haveSimpleName("HttpApi")
             .check(hireline)
     }
 
@@ -237,12 +249,15 @@ class PersistenceAndWebArchitectureTest {
                 }
         }
 
-    private fun resideInRootWebApiAndRegisterRoutes() =
-        condition("reside in root hireline.webapi and declare registerRoutes(RoutesConfig)") {
+    private fun resideInHttpControllersAndRegisterRoutes() =
+        condition("reside in hireline.http.controllers and declare registerRoutes(RoutesConfig)") {
             origin,
             events ->
-            if (origin.packageName != "hireline.webapi") {
-                events.violate(origin, "${origin.fullName} must reside in root hireline.webapi")
+            if (origin.packageName != "hireline.http.controllers") {
+                events.violate(
+                    origin,
+                    "${origin.fullName} must reside in hireline.http.controllers",
+                )
             }
             if (origin.findMethod("registerRoutes", RoutesConfig::class.java) == null) {
                 events.violate(
