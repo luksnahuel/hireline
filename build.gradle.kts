@@ -173,6 +173,7 @@ fun Test.configureHarnessInputs() {
         .file(layout.projectDirectory.file("CLAUDE.md"))
         .withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(layout.projectDirectory.dir("docs")).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(layout.projectDirectory.dir("evals")).withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 tasks.register<Test>("fastTest") {
