@@ -89,6 +89,16 @@ class SearchEvalTest {
     }
 
     @Test
+    fun `names a stale label once when its question repeats it`() {
+        val eval = eval(stored = listOf(KOTLIN), returned = listOf(), withoutLimits = listOf())
+        val stale = question(expected = listOf(KOTLIN, AGENTS), unwanted = listOf())
+
+        val error = assertThrows(StaleLabelsError::class.java) { eval.run(listOf(stale, stale)) }
+
+        assertEquals(mapOf(QUESTION to listOf(AGENTS)), error.labelsByQuestion)
+    }
+
+    @Test
     fun `names the stale label of a question that is in the file twice`() {
         val eval = eval(stored = listOf(KOTLIN), returned = listOf(), withoutLimits = listOf())
         val stale = question(expected = listOf(KOTLIN, AGENTS), unwanted = listOf())

@@ -22,7 +22,7 @@ class SearchEval(
         val stale =
             questions
                 .groupBy({ it.question }, { it.labelsMissingFrom(stored) })
-                .mapValues { (_, missingLabels) -> missingLabels.flatten() }
+                .mapValues { (_, missingLabels) -> missingLabels.flatten().distinct() }
                 .filterValues { it.isNotEmpty() }
         if (stale.isNotEmpty()) throw StaleLabelsError(stale)
     }
