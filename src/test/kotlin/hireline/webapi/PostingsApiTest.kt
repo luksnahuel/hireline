@@ -115,6 +115,36 @@ class PostingsApiTest : ApiTest() {
     }
 
     @Test
+    fun `GET postings search returns the matching postings for the question`() {
+        val saved = scenario.posting {
+            title(PostingExamples.TITLE_KOTLIN)
+            chunk {
+                content(PostingExamples.CHUNK_ABOUT)
+                embedding(PostingExamples.vector1024(1))
+            }
+        }
+        embeddingsProvider.willReturn(listOf(PostingExamples.vector1024(1).toFloatList()))
+
+        val matches = api.searchPostings("Which remote Kotlin roles are there?")
+
+        val match = matches.single()
+        assertEquals(saved.id.toString(), match.postingId)
+        assertEquals(PostingExamples.TITLE_KOTLIN, match.title)
+        assertEquals(PostingExamples.CHUNK_ABOUT, match.excerpt)
+        assertEquals(0.0, match.distance, 1e-6)
+    }
+
+    @Test
+    fun `GET postings search embeds the decoded question exactly as asked`() {
+        val question = "  ¿Qué roles de Kotlin & C++ son 100% remotos?\n"
+        embeddingsProvider.willReturn(listOf(PostingExamples.vector1024(1).toFloatList()))
+
+        api.searchPostings(question)
+
+        assertEquals(listOf(question), embeddingsProvider.lastRequest.input)
+    }
+
+    @Test
     fun `POST postings ingest with malformed JSON returns 400 InvalidBodyError`() {
         val error = api.ingestPostingsBodyExpectingError("{not json")
 
@@ -214,6 +244,18 @@ class PostingsApiTest : ApiTest() {
                         api.readPostingExpectingError("not-a-uuid")
                     },
                     "InvalidIdError",
+                ),
+                Arguments.of(
+                    Named.of("Blank search question") { api: HirelineApi ->
+                        api.searchPostingsExpectingError("   ")
+                    },
+                    "BlankSearchQuestionError",
+                ),
+                Arguments.of(
+                    Named.of("Missing search question") { api: HirelineApi ->
+                        api.searchPostingsExpectingError(null)
+                    },
+                    "BlankSearchQuestionError",
                 ),
             )
 

@@ -3,6 +3,7 @@ package hireline.webapi
 import hireline.core.postings.app.postings.GetPosting
 import hireline.core.postings.app.postings.GetPostings
 import hireline.core.postings.app.postings.IngestPostings
+import hireline.core.postings.app.postings.SearchPostings
 import hireline.platform.bus.Bus
 import hireline.webapi.models.IngestPostingsRequest
 import io.javalin.config.RoutesConfig
@@ -14,6 +15,7 @@ class PostingsController(private val bus: Bus) {
     fun registerRoutes(routes: RoutesConfig) {
         routes.post("/postings/ingest", ::ingest)
         routes.get("/postings", ::list)
+        routes.get("/postings/search", ::search)
         routes.get("/postings/{id}", ::get)
     }
 
@@ -24,6 +26,10 @@ class PostingsController(private val bus: Bus) {
 
     private fun list(ctx: Context) {
         ctx.json(bus.ask(GetPostings))
+    }
+
+    private fun search(ctx: Context) {
+        ctx.json(bus.ask(SearchPostings(ctx.queryParam("question").orEmpty())))
     }
 
     private fun get(ctx: Context) {
