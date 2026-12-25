@@ -1,11 +1,17 @@
-package hireline.webapi
+package hireline.http
 
+import hireline.http.controllers.ConversationsController
+import hireline.http.controllers.HealthController
+import hireline.http.controllers.PostingsController
+import hireline.http.errors.ErrorResponder
+import hireline.http.json.KotlinxJsonMapper
+import hireline.http.streaming.AnswerSseStreamer
 import hireline.platform.bus.Bus
 import io.javalin.Javalin
 import java.time.Duration
 import javax.sql.DataSource
 
-class WebApp(
+class HttpApi(
     dataSource: DataSource,
     bus: Bus,
     heartbeatInterval: Duration = DEFAULT_HEARTBEAT_INTERVAL,
@@ -22,7 +28,7 @@ class WebApp(
         errorResponder.registerExceptions(config.routes)
     }
 
-    fun start(port: Int): WebApp {
+    fun start(port: Int): HttpApi {
         javalin.start(port)
         return this
     }

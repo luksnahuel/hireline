@@ -1,6 +1,6 @@
-package hireline.webapi
+package hireline.http.json
 
-import hireline.webapi.models.ErrorResponse
+import hireline.http.errors.ErrorResponse
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 

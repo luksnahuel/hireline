@@ -1,4 +1,4 @@
-package hireline.webapi
+package hireline.http.controllers
 
 import hireline.HirelineApp
 import hireline.platform.llm.chatcompletions.LlmSettings

@@ -94,12 +94,12 @@ class LayerBoundariesArchitectureTest {
     fun `a driving adapter reaches the core only through the bus, app contracts, shared kernel errors and platform errors`() {
         classes()
             .that()
-            .resideInAPackage("hireline.webapi..")
+            .resideInAPackage("hireline.http..")
             .should(
                 dependOnlyOn(
                     "itself, the bus, platform errors, app contracts, shared kernel errors and libraries",
                 ) { _, target ->
-                    target.isIn("hireline.webapi..") ||
+                    target.isIn("hireline.http..") ||
                         target.isIn("hireline.platform.bus..") ||
                         target.isIn("hireline.platform.errors..") ||
                         target.isIn(APP_PACKAGES) ||

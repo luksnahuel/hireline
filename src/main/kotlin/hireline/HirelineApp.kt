@@ -22,6 +22,7 @@ import hireline.core.postings.infrastructure.queries.SearchPostingsHandler
 import hireline.core.postings.infrastructure.repositories.JooqPostings
 import hireline.core.postings.infrastructure.sources.GetOnBoardClient
 import hireline.core.postings.infrastructure.sources.GetOnBoardPostingFeed
+import hireline.http.HttpApi
 import hireline.platform.bus.Bus
 import hireline.platform.embeddings.Embeddings
 import hireline.platform.embeddings.openai.OpenAiEmbeddingsClient
@@ -30,14 +31,13 @@ import hireline.platform.llm.chatcompletions.ChatCompletionsClient
 import hireline.startup.Database
 import hireline.startup.Migrations
 import hireline.startup.Settings
-import hireline.webapi.WebApp
 import org.jooq.DSLContext
 import org.slf4j.LoggerFactory
 
-class HirelineApp private constructor(private val webApp: WebApp) : AutoCloseable {
-    fun port(): Int = webApp.port()
+class HirelineApp private constructor(private val httpApi: HttpApi) : AutoCloseable {
+    fun port(): Int = httpApi.port()
 
-    fun stop() = webApp.stop()
+    fun stop() = httpApi.stop()
 
     override fun close() = stop()
 
@@ -86,15 +86,15 @@ class HirelineApp private constructor(private val webApp: WebApp) : AutoCloseabl
                         database = database.dsl,
                     )
 
-                val webApp =
-                    WebApp(
+                val httpApi =
+                    HttpApi(
                             dataSource = database.dataSource,
                             bus = bus,
                             heartbeatInterval = settings.http.heartbeatInterval,
                             onStopped = { closeAll(resources) },
                         )
                         .start(settings.http.port)
-                return HirelineApp(webApp)
+                return HirelineApp(httpApi)
             } catch (e: Exception) {
                 closeAll(resources)
                 throw e

@@ -1,4 +1,4 @@
-package hireline.webapi.models
+package hireline.http.streaming
 
 import kotlinx.serialization.Serializable
 

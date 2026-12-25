@@ -1,4 +1,4 @@
-package hireline.webapi
+package hireline.http.controllers
 
 import io.javalin.config.RoutesConfig
 import io.javalin.http.Context

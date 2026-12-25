@@ -1,5 +1,6 @@
-package hireline.webapi
+package hireline.http.controllers
 
+import hireline.http.errors.ErrorResponder
 import hireline.testsupport.core.postings.postings.FakeGetOnBoardServer
 import hireline.testsupport.core.postings.postings.PostingExamples
 import hireline.testsupport.core.postings.postings.getOnBoardJob

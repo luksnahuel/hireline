@@ -1,7 +1,7 @@
-package hireline.webapi
+package hireline.http.errors
 
+import hireline.http.json.KotlinxJsonMapper
 import hireline.testsupport.testing.LogCapture
-import hireline.webapi.models.ErrorResponse
 import io.javalin.Javalin
 import java.net.URI
 import java.net.http.HttpClient

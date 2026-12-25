@@ -1,11 +1,12 @@
-package hireline.webapi
+package hireline.http.controllers
 
 import hireline.core.postings.app.postings.GetPosting
 import hireline.core.postings.app.postings.GetPostings
 import hireline.core.postings.app.postings.IngestPostings
 import hireline.core.postings.app.postings.SearchPostings
+import hireline.http.errors.InvalidBodyError
+import hireline.http.requests.IngestPostingsRequest
 import hireline.platform.bus.Bus
-import hireline.webapi.models.IngestPostingsRequest
 import io.javalin.config.RoutesConfig
 import io.javalin.http.Context
 import kotlinx.serialization.SerializationException

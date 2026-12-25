@@ -1,4 +1,4 @@
-package hireline.webapi
+package hireline.http.json
 
 import io.javalin.json.JsonMapper
 import java.lang.reflect.Type

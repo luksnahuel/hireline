@@ -1,7 +1,9 @@
-package hireline.webapi
+package hireline.http.controllers
 
 import hireline.core.chat.domain.conversations.ConversationId
 import hireline.core.chat.domain.messages.Roles
+import hireline.http.errors.ErrorResponder
+import hireline.http.streaming.AnswerSseStreamer
 import hireline.testsupport.core.chat.conversations.conversation
 import hireline.testsupport.core.chat.messages.MessageExamples
 import hireline.testsupport.core.chat.messages.assistantMessage
