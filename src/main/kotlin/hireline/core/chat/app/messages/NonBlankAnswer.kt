@@ -3,7 +3,7 @@ package hireline.core.chat.app.messages
 import hireline.platform.llm.LlmIncompleteAnswerError
 import hireline.platform.llm.TokenStream
 
-internal class NonBlankTokens(private val tokens: TokenStream) : TokenStream {
+internal class NonBlankAnswer(private val tokens: TokenStream) : TokenStream {
     private var hasText = false
 
     override fun nextToken(): String? {

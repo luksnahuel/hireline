@@ -7,7 +7,7 @@ import hireline.core.chat.app.messages.Regenerate
 import hireline.core.chat.app.messages.SendMessage
 import hireline.core.chat.domain.conversations.Conversations
 import hireline.core.chat.domain.messages.Messages
-import hireline.core.chat.infrastructure.postings.BusPostingSearch
+import hireline.core.chat.infrastructure.postings.StoredPostingSearch
 import hireline.core.chat.infrastructure.queries.GetConversationHandler
 import hireline.core.chat.infrastructure.repositories.JooqConversations
 import hireline.core.chat.infrastructure.repositories.JooqMessages
@@ -114,7 +114,8 @@ class HirelineApp private constructor(private val httpApi: HttpApi) : AutoClosea
         ): Bus {
             val bus = Bus()
             bus.register(StartConversation::class, StartConversation.Handler(conversations))
-            val groundedAnswers = GroundedAnswers(BusPostingSearch(bus), chatClient)
+            val postingSearch = StoredPostingSearch(bus)
+            val groundedAnswers = GroundedAnswers(postingSearch, chatClient)
             bus.register(SendMessage::class, SendMessage.Handler(messages, groundedAnswers))
             bus.register(
                 Regenerate::class,

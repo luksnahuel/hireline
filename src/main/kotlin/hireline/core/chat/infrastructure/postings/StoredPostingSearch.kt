@@ -6,7 +6,7 @@ import hireline.core.postings.app.postings.SearchPostings
 import hireline.core.postings.app.postings.models.PostingMatchDto
 import hireline.platform.bus.Bus
 
-class BusPostingSearch(private val bus: Bus) : PostingSearch {
+class StoredPostingSearch(private val bus: Bus) : PostingSearch {
     override fun closestTo(question: String): List<FoundPosting> =
         bus.ask(SearchPostings(question)).map(::foundPostingOf)
 

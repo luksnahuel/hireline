@@ -14,7 +14,7 @@ class GroundedAnswers(
         val postings = NumberedPostings(found)
         val prompt = ConversationPrompt.of(postings.instructions(), history)
         val tokens = chatClient.stream(prompt.messages)
-        return if (found.isEmpty()) tokens else NonBlankTokens(CitedTokens(tokens, postings))
+        return if (found.isEmpty()) tokens else NonBlankAnswer(CitedTokens(tokens, postings))
     }
 
     private fun searchTextOf(history: List<Message>): String =
