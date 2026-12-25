@@ -43,8 +43,10 @@ class SearchReport(private val score: SearchScore) {
             status,
             posting.rank,
             posting.distance,
-            name,
+            onOneLine(name),
         )
+
+    private fun onOneLine(text: String) = UNPRINTABLE_OR_SPACES.replace(text, " ").trim()
 
     private fun totals(): String =
         listOf(
@@ -61,5 +63,9 @@ class SearchReport(private val score: SearchScore) {
         if (score.expectedCount == 0) return ""
         val percentage = 100.0 * score.expectedFound / score.expectedCount
         return String.format(Locale.ROOT, " (%.1f%%)", percentage)
+    }
+
+    companion object {
+        private val UNPRINTABLE_OR_SPACES = Regex("""[\s\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+""")
     }
 }
