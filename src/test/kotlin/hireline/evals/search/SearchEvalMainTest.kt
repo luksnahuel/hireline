@@ -1,0 +1,41 @@
+package hireline.evals.search
+
+import java.nio.file.Path
+import java.util.concurrent.TimeUnit
+import kotlin.io.path.writeText
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+
+class SearchEvalMainTest {
+    @Test
+    fun `an empty file is reported without database or embeddings settings`() {
+        val questions = directory.resolve("search-questions.json").apply { writeText("[]") }
+
+        val output = runWithoutSettings(questions)
+
+        assertEquals("No questions to score.", output.trim())
+    }
+
+    private fun runWithoutSettings(questions: Path): String {
+        val process =
+            ProcessBuilder(
+                    Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                    "-cp",
+                    System.getProperty("java.class.path"),
+                    SearchEvalMain::class.java.name,
+                    questions.toString(),
+                )
+                .directory(directory.toFile())
+                .redirectErrorStream(true)
+                .apply { environment().clear() }
+                .start()
+        val output = process.inputStream.bufferedReader().use { it.readText() }
+        assertTrue(process.waitFor(10, TimeUnit.SECONDS), "The eval did not end")
+        assertEquals(0, process.exitValue(), output)
+        return output
+    }
+
+    @TempDir private lateinit var directory: Path
+}

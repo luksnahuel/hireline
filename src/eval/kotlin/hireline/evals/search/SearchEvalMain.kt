@@ -27,10 +27,17 @@ object SearchEvalMain {
 
     private fun report(labels: Path): String {
         val questions = Json.decodeFromString<List<LabeledQuestion>>(labels.readText())
+        return SearchReport(score(questions)).text()
+    }
+
+    private fun score(questions: List<LabeledQuestion>): SearchScore {
+        if (questions.isEmpty()) {
+            return SearchScore(emptyList(), SearchPostingsHandler.DEFAULT_MAX_POSTINGS)
+        }
         val env = Env.load()
         return Database(DatabaseSettings.fromEnv(env)).use { database ->
             OpenAiEmbeddingsClient(Settings.embeddingSettingsFromEnv(env)).use { embeddings ->
-                SearchReport(searchEval(database.dsl, embeddings).run(questions)).text()
+                searchEval(database.dsl, embeddings).run(questions)
             }
         }
     }
