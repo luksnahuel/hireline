@@ -213,6 +213,7 @@ class NumberedPostingsTest {
             </posting>
             """
                 .trimIndent()
+        assertEquals(ChatRoles.System, instructions.role)
         assertTrue(instructions.content.endsWith(expectedListing), instructions.content)
     }
 
