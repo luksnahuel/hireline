@@ -2,6 +2,7 @@ package hireline.evals.search
 
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
+import kotlin.io.path.readText
 import kotlin.io.path.writeText
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -19,6 +20,7 @@ class SearchEvalMainTest {
     }
 
     private fun runWithoutSettings(questions: Path): String {
+        val output = directory.resolve("output.txt")
         val process =
             ProcessBuilder(
                     Path.of(System.getProperty("java.home"), "bin", "java").toString(),
@@ -29,12 +31,14 @@ class SearchEvalMainTest {
                 )
                 .directory(directory.toFile())
                 .redirectErrorStream(true)
+                .redirectOutput(output.toFile())
                 .apply { environment().clear() }
                 .start()
-        val output = process.inputStream.bufferedReader().use { it.readText() }
-        assertTrue(process.waitFor(10, TimeUnit.SECONDS), "The eval did not end")
-        assertEquals(0, process.exitValue(), output)
-        return output
+        val ended = process.waitFor(10, TimeUnit.SECONDS)
+        if (!ended) process.destroyForcibly().waitFor()
+        assertTrue(ended, "The eval did not end: ${output.readText()}")
+        assertEquals(0, process.exitValue(), output.readText())
+        return output.readText()
     }
 
     @TempDir private lateinit var directory: Path
