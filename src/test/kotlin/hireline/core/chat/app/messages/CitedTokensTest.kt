@@ -59,11 +59,32 @@ class CitedTokensTest {
         assertEquals("Great! $DATA_ANALYST_LINK", readerReads(answer).joinToString(""))
     }
 
-    @Test
-    fun `a removed citation after an exclamation mark adds no space`() {
-        val answer = modelAnswers("Great!", "[9]")
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("removedCitationsAfterAnExclamationMark")
+    fun `a removed citation after an exclamation mark adds no space`(modelTokens: List<String>) {
+        val answer = modelAnswers(*modelTokens.toTypedArray())
 
         assertEquals(listOf("Great!"), readerReads(answer))
+    }
+
+    @Test
+    fun `an exclamation mark before a bracket in a posting's URL stays as it is`() {
+        val postings =
+            NumberedPostings(
+                listOf(
+                    foundPosting {
+                        title("Kotlin Engineer")
+                        company("Acme")
+                        url("https://jobs.example/jobs?q=![kotlin]")
+                    },
+                ),
+            )
+        val answer = modelAnswers("Try [1].", from = postings)
+
+        assertEquals(
+            listOf("Try [Kotlin Engineer — Acme](https://jobs.example/jobs?q=![kotlin])."),
+            readerReads(answer),
+        )
     }
 
     @ParameterizedTest(name = "{0}")
@@ -288,6 +309,13 @@ class CitedTokensTest {
                 Named.of("split inside the citation", listOf("Great![", "2]")),
                 Named.of("after a removed citation", listOf("Great![9][2]")),
                 Named.of("with the removed citation on its own", listOf("Great!", "[9]", "[2]")),
+            )
+
+        @JvmStatic
+        fun removedCitationsAfterAnExclamationMark() =
+            listOf(
+                Named.of("in one token", listOf("Great![9]")),
+                Named.of("split before the bracket", listOf("Great!", "[9]")),
             )
 
         @JvmStatic

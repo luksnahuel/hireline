@@ -29,11 +29,19 @@ internal class CitedTokens(
     private fun releaseHeld(): String? = held.ifEmpty { null }.also { held = "" }
 
     private fun withLinks(text: String): String =
-        keepLinksFromBecomingImages(CITATION.replace(text) { linksFor(it.groupValues[1]) })
+        modelTextAndLinks(text).fold("") { written, next ->
+            written + separatorBetween(written, next) + next
+        }
 
-    private fun keepLinksFromBecomingImages(text: String): String {
-        val separator = if (lastWritten == '!' && text.startsWith('[')) " " else ""
-        return separator + EXCLAMATION_BEFORE_LINK.replace(text, "! ")
+    private fun modelTextAndLinks(text: String): List<String> {
+        val modelText = text.split(CITATION).map { it.replace("![", "! [") }
+        val links = CITATION.findAll(text).map { linksFor(it.groupValues[1]) }.toList()
+        return modelText.zip(links + "") { before, link -> listOf(before, link) }.flatten()
+    }
+
+    private fun separatorBetween(written: String, next: String): String {
+        val wouldBecomeImage = (written.lastOrNull() ?: lastWritten) == '!' && next.startsWith('[')
+        return if (wouldBecomeImage) " " else ""
     }
 
     private fun linksFor(citedNumbers: String): String =
@@ -49,7 +57,6 @@ internal class CitedTokens(
 
     companion object {
         private val CITATION = Regex("""\[( *[0-9]+(?: *, *[0-9]+)* *)]""")
-        private val EXCLAMATION_BEFORE_LINK = Regex("""!(?=\[)""")
         private val UNFINISHED_CITATION = Regex("""\[ *(?:[0-9]+ *, *)*(?:[0-9]+ *)?\z""")
     }
 }
