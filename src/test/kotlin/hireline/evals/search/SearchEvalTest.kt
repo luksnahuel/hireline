@@ -70,6 +70,20 @@ class SearchEvalTest {
         assertEquals(0.61, aiScore.expectedMissing.getValue(KOTLIN)?.distance)
     }
 
+    @Test
+    fun `names the stale label of a question that is in the file twice`() {
+        val eval = eval(stored = listOf(KOTLIN), returned = listOf(), withoutLimits = listOf())
+        val stale = question(expected = listOf(KOTLIN, AGENTS), unwanted = listOf())
+        val sameQuestionUpToDate = question(expected = listOf(KOTLIN), unwanted = listOf())
+
+        val error =
+            assertThrows(StaleLabelsError::class.java) {
+                eval.run(listOf(stale, sameQuestionUpToDate))
+            }
+
+        assertEquals(mapOf(QUESTION to listOf(AGENTS)), error.labelsByQuestion)
+    }
+
     @ParameterizedTest
     @MethodSource("staleLabels")
     fun `stops before searching and names a label whose posting is not stored`(
