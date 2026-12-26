@@ -1,4 +1,4 @@
-package hireline.evals.search
+package hireline.evals.search.questions
 
 import java.nio.file.Path
 import kotlin.io.path.readText

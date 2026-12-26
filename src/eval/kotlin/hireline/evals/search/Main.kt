@@ -2,6 +2,11 @@ package hireline.evals.search
 
 import hireline.core.postings.infrastructure.queries.GetPostingsHandler
 import hireline.core.postings.infrastructure.queries.SearchPostingsHandler
+import hireline.evals.search.questions.LabeledQuestion
+import hireline.evals.search.questions.StaleLabelsError
+import hireline.evals.search.report.SearchReport
+import hireline.evals.search.scoring.SearchEval
+import hireline.evals.search.scoring.SearchScore
 import hireline.platform.embeddings.Embeddings
 import hireline.platform.embeddings.openai.OpenAiEmbeddingsClient
 import hireline.startup.Database
@@ -14,23 +19,23 @@ import kotlin.system.exitProcess
 import kotlinx.serialization.json.Json
 import org.jooq.DSLContext
 
-object SearchEvalMain {
+object Main {
     @JvmStatic
     fun main(args: Array<String>) {
         try {
-            println(report(Path.of(args.single())))
+            val questions = readLabeledQuestions(Path.of(args.single()))
+            val score = scoreProductionSearch(questions)
+            println(SearchReport(score).text())
         } catch (e: StaleLabelsError) {
             System.err.println(e.message)
             exitProcess(1)
         }
     }
 
-    private fun report(questionsFile: Path): String {
-        val questions = Json.decodeFromString<List<LabeledQuestion>>(questionsFile.readText())
-        return SearchReport(score(questions)).text()
-    }
+    private fun readLabeledQuestions(file: Path) =
+        Json.decodeFromString<List<LabeledQuestion>>(file.readText())
 
-    private fun score(questions: List<LabeledQuestion>): SearchScore {
+    private fun scoreProductionSearch(questions: List<LabeledQuestion>): SearchScore {
         if (questions.isEmpty()) {
             return SearchScore(emptyList(), SearchPostingsHandler.DEFAULT_MAX_POSTINGS)
         }

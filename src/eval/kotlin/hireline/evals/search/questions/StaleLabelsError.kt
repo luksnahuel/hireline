@@ -1,4 +1,4 @@
-package hireline.evals.search
+package hireline.evals.search.questions
 
 class StaleLabelsError(val labelsByQuestion: Map<String, List<String>>) :
     RuntimeException(

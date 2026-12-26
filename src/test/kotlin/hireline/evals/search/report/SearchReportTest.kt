@@ -1,5 +1,7 @@
-package hireline.evals.search
+package hireline.evals.search.report
 
+import hireline.evals.search.scoring.QuestionScore
+import hireline.evals.search.scoring.SearchScore
 import hireline.testsupport.evals.search.SearchEvalExamples.AGENTS
 import hireline.testsupport.evals.search.SearchEvalExamples.KOTLIN
 import hireline.testsupport.evals.search.SearchEvalExamples.TECH_LEAD

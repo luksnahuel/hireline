@@ -208,7 +208,7 @@ tasks.register<JavaExec>("evalSearch") {
     description = "Scores the posting search against evals/search-questions.json."
     group = "evaluation"
     classpath = eval.runtimeClasspath
-    mainClass = "hireline.evals.search.SearchEvalMain"
+    mainClass = "hireline.evals.search.Main"
     args("evals/search-questions.json")
 }
 

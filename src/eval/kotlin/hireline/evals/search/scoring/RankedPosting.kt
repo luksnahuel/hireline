@@ -1,4 +1,4 @@
-package hireline.evals.search
+package hireline.evals.search.scoring
 
 data class RankedPosting(
     val externalId: String,

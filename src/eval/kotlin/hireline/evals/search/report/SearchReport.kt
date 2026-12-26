@@ -1,5 +1,8 @@
-package hireline.evals.search
+package hireline.evals.search.report
 
+import hireline.evals.search.scoring.QuestionScore
+import hireline.evals.search.scoring.RankedPosting
+import hireline.evals.search.scoring.SearchScore
 import java.util.Locale
 
 class SearchReport(private val score: SearchScore) {

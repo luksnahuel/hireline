@@ -1,4 +1,6 @@
-package hireline.evals.search
+package hireline.evals.search.scoring
+
+import hireline.evals.search.questions.LabeledQuestion
 
 class QuestionScore(
     labeledQuestion: LabeledQuestion,

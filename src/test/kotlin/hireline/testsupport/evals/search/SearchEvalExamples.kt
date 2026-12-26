@@ -1,7 +1,7 @@
 package hireline.testsupport.evals.search
 
-import hireline.evals.search.LabeledQuestion
-import hireline.evals.search.RankedPosting
+import hireline.evals.search.questions.LabeledQuestion
+import hireline.evals.search.scoring.RankedPosting
 
 object SearchEvalExamples {
     const val QUESTION = "Which remote Kotlin roles are there?"

@@ -1,4 +1,4 @@
-package hireline.evals.search
+package hireline.evals.search.scoring
 
 import hireline.testsupport.evals.search.SearchEvalExamples.KOTLIN
 import hireline.testsupport.evals.search.SearchEvalExamples.TECH_LEAD
