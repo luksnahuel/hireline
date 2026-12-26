@@ -38,6 +38,18 @@ ktfmt {
     kotlinLangStyle()
 }
 
+val eval: SourceSet =
+    sourceSets.create("eval") {
+        compileClasspath += sourceSets.main.get().output
+        runtimeClasspath += sourceSets.main.get().output
+    }
+
+configurations[eval.implementationConfigurationName].extendsFrom(
+    configurations.implementation.get(),
+)
+
+configurations[eval.runtimeOnlyConfigurationName].extendsFrom(configurations.runtimeOnly.get())
+
 dependencies {
     implementation(libs.javalin)
     implementation(libs.postgresql)
@@ -59,6 +71,7 @@ dependencies {
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.archunit)
     testImplementation(libs.logback.classic)
+    testImplementation(eval.output)
 }
 
 jooq {
@@ -160,6 +173,7 @@ fun Test.configureHarnessInputs() {
         .file(layout.projectDirectory.file("CLAUDE.md"))
         .withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(layout.projectDirectory.dir("docs")).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(layout.projectDirectory.dir("evals")).withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 tasks.register<Test>("fastTest") {
@@ -188,6 +202,14 @@ tasks.test {
     systemProperty("pgvectorImage", libs.versions.pgvector.image.get())
     configureHarnessInputs()
     configureTestOutput()
+}
+
+tasks.register<JavaExec>("evalSearch") {
+    description = "Scores the posting search against evals/search-questions.json."
+    group = "evaluation"
+    classpath = eval.runtimeClasspath
+    mainClass = "hireline.evals.search.SearchEvalMain"
+    args("evals/search-questions.json")
 }
 
 tasks.check {

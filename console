@@ -101,6 +101,10 @@ cmd_db_up() {
     docker compose up -d --wait "$@"
 }
 
+cmd_eval_search() {
+    ./gradlew --quiet evalSearch "$@"
+}
+
 cmd_verify() {
     configure_docker
     ./gradlew build
@@ -121,6 +125,7 @@ Commands:
   jooq          Regenerate jOOQ classes from Flyway migrations
   jooq:check    Verify generated jOOQ classes match Flyway migrations
   db:up         Start local Postgres via docker compose
+  eval:search   Score the search against labeled questions (needs database and embeddings)
   verify        Run full build, ktfmtCheck, all tests, and jOOQ drift check
 EOF
 }
@@ -143,6 +148,7 @@ case "$command_name" in
     jooq) cmd_jooq "$@" ;;
     jooq:check) cmd_jooq_check "$@" ;;
     db:up) cmd_db_up "$@" ;;
+    eval:search) cmd_eval_search "$@" ;;
     verify) cmd_verify "$@" ;;
     help|-h|--help) usage ;;
     *)

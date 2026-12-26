@@ -11,7 +11,7 @@ class DatabaseSettings(
     companion object {
         const val DEFAULT_POOL_SIZE = 10
 
-        internal fun fromEnv(env: Env): DatabaseSettings {
+        fun fromEnv(env: Env): DatabaseSettings {
             env.requirePresent("DB_URL", "DB_USER", "DB_PASSWORD")
             return DatabaseSettings(
                 url = env.getValue("DB_URL"),

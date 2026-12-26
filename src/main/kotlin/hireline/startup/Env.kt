@@ -3,7 +3,7 @@ package hireline.startup
 import io.github.cdimascio.dotenv.Dotenv
 import java.time.Duration
 
-internal class Env(private val values: Map<String, String>) {
+class Env(private val values: Map<String, String>) {
     fun requirePresent(vararg names: String) {
         val missing = names.filter { values[it].isNullOrBlank() }
         require(missing.isEmpty()) { "Missing environment variables: ${missing.joinToString()}" }
