@@ -1,4 +1,4 @@
-package hireline.evals.search
+package hireline.evals.search.scoring
 
 class SearchScore(val questions: List<QuestionScore>, val maxPostings: Int) {
     val expectedFound = questions.sumOf { it.expectedFound.size }

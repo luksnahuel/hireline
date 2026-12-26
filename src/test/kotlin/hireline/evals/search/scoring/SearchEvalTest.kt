@@ -1,8 +1,10 @@
-package hireline.evals.search
+package hireline.evals.search.scoring
 
 import hireline.core.postings.app.postings.SearchPostings
 import hireline.core.postings.app.postings.models.PostingMatchDto
 import hireline.core.postings.app.postings.models.PostingSummaryDto
+import hireline.evals.search.questions.LabeledQuestion
+import hireline.evals.search.questions.StaleLabelsError
 import hireline.platform.bus.QueryHandler
 import hireline.testsupport.evals.search.SearchEvalExamples.AGENTS
 import hireline.testsupport.evals.search.SearchEvalExamples.KOTLIN

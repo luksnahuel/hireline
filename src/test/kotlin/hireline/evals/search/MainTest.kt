@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 
-class SearchEvalMainTest {
+class MainTest {
     @Test
     fun `an empty file is reported without database or embeddings settings`() {
         val questions = directory.resolve("search-questions.json").apply { writeText("[]") }
@@ -26,7 +26,7 @@ class SearchEvalMainTest {
                     Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                     "-cp",
                     System.getProperty("java.class.path"),
-                    SearchEvalMain::class.java.name,
+                    Main::class.java.name,
                     questions.toString(),
                 )
                 .directory(directory.toFile())
