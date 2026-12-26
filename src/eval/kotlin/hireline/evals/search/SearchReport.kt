@@ -15,7 +15,7 @@ class SearchReport(private val score: SearchScore) {
     }
 
     private fun expectNothingLines(question: QuestionScore): List<String> {
-        val verdict = if (question.passed) "PASS" else "FAIL"
+        val verdict = if (question.expectNothingPassed) "PASS" else "FAIL"
         return listOf("  expects nothing: $verdict") +
             question.returned.map { postingLine("returned", it, it.title) }
     }

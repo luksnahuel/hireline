@@ -6,6 +6,6 @@ class SearchScore(val questions: List<QuestionScore>, val maxPostings: Int) {
     val bestPossibleFound = questions.sumOf { minOf(it.expectedCount, maxPostings) }
     val unwantedReturned = questions.sumOf { it.unwantedReturned.size }
     val unwantedCount = questions.sumOf { it.unwantedCount }
-    val expectNothingPassed = questions.count { it.passed }
+    val expectNothingPassed = questions.count { it.expectNothingPassed }
     val expectNothingCount = questions.count { it.expectsNothing }
 }

@@ -16,5 +16,5 @@ class QuestionScore(
         }
     val unwantedReturned = returned.filter { it.externalId in labeledQuestion.unwanted }
     val expectsNothing = labeledQuestion.expected.isEmpty()
-    val passed = expectsNothing && returned.isEmpty()
+    val expectNothingPassed = expectsNothing && returned.isEmpty()
 }

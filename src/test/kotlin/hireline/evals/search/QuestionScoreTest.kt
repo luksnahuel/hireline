@@ -63,7 +63,7 @@ class QuestionScoreTest {
         val score = QuestionScore(question(), emptyList(), listOf(beyondLimit))
 
         assertFalse(score.expectsNothing)
-        assertFalse(score.passed)
+        assertFalse(score.expectNothingPassed)
     }
 
     @Test
@@ -72,7 +72,7 @@ class QuestionScoreTest {
 
         val score = QuestionScore(nothingExpected(), emptyList(), listOf(beyondLimit))
 
-        assertTrue(score.passed)
+        assertTrue(score.expectNothingPassed)
     }
 
     @Test
@@ -81,7 +81,7 @@ class QuestionScoreTest {
 
         val score = QuestionScore(nothingExpected(), returned, returned)
 
-        assertFalse(score.passed)
+        assertFalse(score.expectNothingPassed)
         assertEquals(returned, score.returned)
     }
 }
