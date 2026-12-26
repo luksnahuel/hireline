@@ -6,7 +6,6 @@ import hireline.core.chat.domain.messages.Message
 import hireline.core.chat.domain.messages.Messages
 import hireline.platform.bus.Command
 import hireline.platform.bus.CommandHandler
-import hireline.platform.llm.ChatClient
 
 data class SendMessage(val conversationId: String, val text: String) : Command<AnswerStream> {
     override fun toString() =
@@ -14,14 +13,13 @@ data class SendMessage(val conversationId: String, val text: String) : Command<A
 
     class Handler(
         private val messages: Messages,
-        private val chatClient: ChatClient,
+        private val groundedAnswers: GroundedAnswers,
     ) : CommandHandler<SendMessage, AnswerStream> {
         override fun handle(command: SendMessage): AnswerStream {
             val conversationId = ConversationId(command.conversationId)
             messages.add(Message.fromUser(conversationId, command.text))
 
-            val prompt = ConversationPrompt.of(messages.historyOf(conversationId))
-            val tokens = chatClient.stream(prompt.messages)
+            val tokens = groundedAnswers.answerTo(messages.historyOf(conversationId))
             return AnswerStream(tokens) { text -> keepAnswer(conversationId, text) }
         }
 

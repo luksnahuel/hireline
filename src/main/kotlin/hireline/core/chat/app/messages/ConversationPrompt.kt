@@ -7,14 +7,8 @@ import hireline.platform.llm.ChatRoles
 
 internal class ConversationPrompt private constructor(val messages: List<ChatMessage>) {
     companion object {
-        fun of(history: List<Message>): ConversationPrompt =
-            ConversationPrompt(history.map(::chatMessageOf))
-
-        fun forRegeneration(history: List<Message>): ConversationPrompt {
-            val promptHistory =
-                if (history.lastOrNull()?.role == Roles.Assistant) history.dropLast(1) else history
-            return of(promptHistory)
-        }
+        fun of(instructions: ChatMessage, history: List<Message>): ConversationPrompt =
+            ConversationPrompt(listOf(instructions) + history.map(::chatMessageOf))
 
         private fun chatMessageOf(message: Message) =
             ChatMessage(chatRoleOf(message.role), message.text)

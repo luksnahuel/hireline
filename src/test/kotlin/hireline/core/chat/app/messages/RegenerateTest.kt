@@ -6,6 +6,7 @@ import hireline.core.chat.domain.conversations.ConversationNotFoundError
 import hireline.core.chat.domain.messages.NothingToRegenerateError
 import hireline.core.chat.domain.messages.Roles
 import hireline.core.sharedkernel.InvalidIdError
+import hireline.platform.embeddings.EmbeddingsProviderError
 import hireline.platform.llm.ChatMessage
 import hireline.platform.llm.ChatRoles
 import hireline.platform.llm.LlmIncompleteAnswerError
@@ -13,8 +14,11 @@ import hireline.platform.llm.LlmProviderError
 import hireline.platform.time.Clock
 import hireline.testsupport.core.chat.conversations.ConversationExamples
 import hireline.testsupport.core.chat.conversations.conversation
+import hireline.testsupport.core.chat.messages.FakePostingSearch
 import hireline.testsupport.core.chat.messages.MessageExamples
 import hireline.testsupport.core.chat.messages.assistantMessage
+import hireline.testsupport.core.chat.messages.foundPosting
+import hireline.testsupport.core.postings.postings.PostingExamples
 import hireline.testsupport.fixtures.MemoryRepositoryProvider
 import hireline.testsupport.fixtures.RepositoryProvider
 import hireline.testsupport.fixtures.ScenarioBuilder
@@ -44,6 +48,7 @@ class RegenerateTest {
 
         assertEquals(
             listOf(
+                nothingMatched,
                 ChatMessage(ChatRoles.User, MessageExamples.HIRING_BRIEF),
                 ChatMessage(ChatRoles.Assistant, MessageExamples.ASSISTANT_CLARIFICATION),
                 ChatMessage(ChatRoles.User, MessageExamples.TAGLINE_PROMPT),
@@ -74,7 +79,7 @@ class RegenerateTest {
         val tokens = drain(stream)
 
         assertEquals(
-            listOf(ChatMessage(ChatRoles.User, MessageExamples.TAGLINE_PROMPT)),
+            listOf(nothingMatched, ChatMessage(ChatRoles.User, MessageExamples.TAGLINE_PROMPT)),
             chatClient.lastPrompt,
         )
         assertEquals(listOf(MessageExamples.REVISED_TAGLINE), tokens)
@@ -169,6 +174,53 @@ class RegenerateTest {
         )
     }
 
+    @Test
+    fun `regenerating searches the same user messages again and replaces the old answer`() {
+        val conversation = scenario.conversation {
+            userMessage(MessageExamples.ROLES_QUESTION)
+            assistantMessage(MessageExamples.ASSISTANT_CLARIFICATION)
+            userMessage(MessageExamples.COUNTRY_FOLLOW_UP)
+        }
+        scenario.assistantMessage(conversation.id, MessageExamples.ROLE_DESCRIPTION)
+        postingSearch.willFind(foundPosting { url(PostingExamples.URL_PLATFORM) })
+        chatClient.willAnswer("Try [1].")
+
+        drain(handler.handle(Regenerate(conversation.id.toString())))
+
+        assertEquals(
+            listOf(
+                "${MessageExamples.ROLES_QUESTION}\n${MessageExamples.COUNTRY_FOLLOW_UP}",
+            ),
+            postingSearch.questions,
+        )
+        assertEquals(
+            listOf(
+                MessageExamples.ROLES_QUESTION,
+                MessageExamples.ASSISTANT_CLARIFICATION,
+                MessageExamples.COUNTRY_FOLLOW_UP,
+                "Try [Senior Kotlin Engineer — Acme Payments](${PostingExamples.URL_PLATFORM}).",
+            ),
+            repositories.messages.historyOf(conversation.id).map { it.text },
+        )
+    }
+
+    @Test
+    fun `when the posting search fails during regeneration the previous answer stays intact`() {
+        val conversation = scenario.conversation { userMessage(MessageExamples.ROLES_QUESTION) }
+        val previousAnswer =
+            scenario.assistantMessage(conversation.id, MessageExamples.ROLE_DESCRIPTION)
+        postingSearch.willFail(EmbeddingsProviderError.answered(503, "service unavailable"))
+
+        assertThrows<EmbeddingsProviderError> {
+            handler.handle(Regenerate(conversation.id.toString()))
+        }
+
+        assertEquals(
+            previousAnswer.snapshot(),
+            repositories.messages.historyOf(conversation.id).last().snapshot(),
+        )
+    }
+
     @BeforeEach
     fun stopClock() {
         Clock.stoppedAt(ConversationExamples.DEFAULT_CREATED_AT)
@@ -186,6 +238,12 @@ class RegenerateTest {
     private val repositories: RepositoryProvider = MemoryRepositoryProvider()
     private val scenario = ScenarioBuilder(repositories)
     private val chatClient = FakeChatClient()
+    private val postingSearch = FakePostingSearch()
     private val handler =
-        Regenerate.Handler(repositories.conversations, repositories.messages, chatClient)
+        Regenerate.Handler(
+            repositories.conversations,
+            repositories.messages,
+            GroundedAnswers(postingSearch, chatClient),
+        )
+    private val nothingMatched = NumberedPostings(emptyList()).instructions()
 }

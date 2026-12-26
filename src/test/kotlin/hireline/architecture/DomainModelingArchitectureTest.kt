@@ -1,5 +1,6 @@
 package hireline.architecture
 
+import com.tngtech.archunit.core.domain.JavaClass
 import com.tngtech.archunit.core.domain.JavaModifier
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses
@@ -9,6 +10,7 @@ import hireline.architecture.HirelineArchitecture.condition
 import hireline.architecture.HirelineArchitecture.findMethod
 import hireline.architecture.HirelineArchitecture.hireline
 import hireline.architecture.HirelineArchitecture.isAggregate
+import hireline.architecture.HirelineArchitecture.isIn
 import hireline.architecture.HirelineArchitecture.notInGeneratedJooq
 import hireline.architecture.HirelineArchitecture.predicate
 import hireline.architecture.HirelineArchitecture.violate
@@ -87,6 +89,15 @@ class DomainModelingArchitectureTest {
             .check(hireline)
     }
 
+    @Test
+    fun `core classes are not named after a platform type they depend on`() {
+        classes()
+            .that()
+            .resideInAPackage("hireline.core..")
+            .should(notBeNamedAfterAPlatformTypeTheyDependOn())
+            .check(hireline)
+    }
+
     private fun notConstructGenericRuntimeExceptions() =
         condition("not construct IllegalArgumentException or IllegalStateException") {
             origin,
@@ -128,6 +139,25 @@ class DomainModelingArchitectureTest {
                 events.violate(origin, "${origin.fullName} must override hashCode()")
             }
         }
+
+    private fun notBeNamedAfterAPlatformTypeTheyDependOn() =
+        condition("not be named after a platform type they depend on") { origin, events ->
+            origin.directDependenciesFromSelf
+                .map { it.targetClass.baseComponentType }
+                .filter { it.isIn("hireline.platform..") && it.isTopLevelClass }
+                .filter { origin.isNamedAfter(it) }
+                .distinct()
+                .forEach { platformType ->
+                    events.violate(
+                        origin,
+                        "${origin.fullName} is named after ${platformType.fullName}; name what the class is or where its data comes from",
+                    )
+                }
+        }
+
+    private fun JavaClass.isNamedAfter(other: JavaClass): Boolean =
+        simpleName.startsWith(other.simpleName) &&
+            simpleName.getOrNull(other.simpleName.length)?.isLowerCase() != true
 
     companion object {
         private val WALL_CLOCK_TYPES =

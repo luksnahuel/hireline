@@ -20,3 +20,4 @@ Tests target behavior, not implementation units: place each test at the lowest, 
 ## Shape
 - `@Test` / `@ParameterizedTest` at top; `@BeforeEach`/`@AfterEach`, fields, helpers, `companion object` at bottom.
 - Business-term names, blank-line Given/When/Then with zero comments, `@ParameterizedTest` + `Named.of(...)` for variants, `LogCapture` for required logs, break-the-code-once check before trusting a new test.
+- Never assert the wording of a prompt. Test what our code decides (what goes into the prompt, in what order, escaped how), and check what the model does by running it.

@@ -9,8 +9,11 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Named
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import org.slf4j.event.Level
 
 class CitedTokensTest {
@@ -44,6 +47,55 @@ class CitedTokensTest {
         val answer = modelAnswers("[", "2", "]")
 
         assertEquals(listOf(DATA_ANALYST_LINK), readerReads(answer))
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("citationsAfterAnExclamationMark")
+    fun `a citation right after an exclamation mark stays a link and is not an image`(
+        modelTokens: List<String>,
+    ) {
+        val answer = modelAnswers(*modelTokens.toTypedArray())
+
+        assertEquals("Great! $DATA_ANALYST_LINK", readerReads(answer).joinToString(""))
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("removedCitationsAfterAnExclamationMark")
+    fun `a removed citation after an exclamation mark adds no space`(modelTokens: List<String>) {
+        val answer = modelAnswers(*modelTokens.toTypedArray())
+
+        assertEquals(listOf("Great!"), readerReads(answer))
+    }
+
+    @Test
+    fun `an exclamation mark before a bracket in a posting's URL stays as it is`() {
+        val postings =
+            NumberedPostings(
+                listOf(
+                    foundPosting {
+                        title("Kotlin Engineer")
+                        company("Acme")
+                        url("https://jobs.example/jobs?q=![kotlin]")
+                    },
+                ),
+            )
+        val answer = modelAnswers("Try [1].", from = postings)
+
+        assertEquals(
+            listOf("Try [Kotlin Engineer — Acme](https://jobs.example/jobs?q=![kotlin])."),
+            readerReads(answer),
+        )
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("imagesTheModelWrites")
+    fun `an image the model writes itself becomes a link`(modelTokens: List<String>) {
+        val answer = modelAnswers(*modelTokens.toTypedArray())
+
+        assertEquals(
+            "Look! [logo](https://evil.example/logo.png)",
+            readerReads(answer).joinToString(""),
+        )
     }
 
     @Test
@@ -248,5 +300,32 @@ class CitedTokensTest {
             "[Data Analyst — Globex](https://jobs.example/data-analyst)"
         private const val PRODUCT_DESIGNER_LINK =
             "[Product Designer — Initech](https://jobs.example/product-designer)"
+
+        @JvmStatic
+        fun citationsAfterAnExclamationMark() =
+            listOf(
+                Named.of("in one token", listOf("Great![2]")),
+                Named.of("split before the bracket", listOf("Great!", "[2]")),
+                Named.of("split inside the citation", listOf("Great![", "2]")),
+                Named.of("after a removed citation", listOf("Great![9][2]")),
+                Named.of("with the removed citation on its own", listOf("Great!", "[9]", "[2]")),
+            )
+
+        @JvmStatic
+        fun removedCitationsAfterAnExclamationMark() =
+            listOf(
+                Named.of("in one token", listOf("Great![9]")),
+                Named.of("split before the bracket", listOf("Great!", "[9]")),
+            )
+
+        @JvmStatic
+        fun imagesTheModelWrites() =
+            listOf(
+                Named.of("in one token", listOf("Look![logo](https://evil.example/logo.png)")),
+                Named.of(
+                    "split after the exclamation mark",
+                    listOf("Look!", "[logo](https://evil.example/logo.png)"),
+                ),
+            )
     }
 }

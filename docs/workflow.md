@@ -11,6 +11,8 @@
    - a new public domain name;
    - sending a new kind of data to an external service.
 
+   A name written in an issue or a plan is a proposal until the developer approves that name. Reviewers check every new name against the conventions, approved or not.
+
 Never add, install, or change a skill or plugin (ban, not a gate). Between gates, build autonomously.
 
 ## Definition of done
